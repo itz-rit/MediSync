@@ -1,0 +1,8 @@
+{
+  "name": "medisync-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "node start.mjs dev",
+    "api": "node start.mjs api"
+  }
+}

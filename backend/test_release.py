@@ -1,0 +1,177 @@
+import os, sys, subprocess, time, json
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+import pytest, jwt, httpx
+from cryptography.hazmat.primitives.asymmetric import ec
+from app import access, assistant, automation, storage, db
+from test_advanced import setup as fixture_setup
+from google import genai
+from google.genai import errors
+
+
+@pytest.fixture
+def system(fixture_setup):
+    return fixture_setup
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("DEMO_MODE", "true"),
+        ("FRONTEND_URL", "https://*"),
+        ("DATABASE_URL", "postgresql://localhost/test"),
+        ("SUPABASE_JWKS_URL", "https://wrong.invalid/jwks"),
+    ],
+)
+def test_reject_config(field, value):
+    env = dict(
+        os.environ,
+        APP_ENV="production",
+        DEMO_MODE="false",
+        FRONTEND_URL="https://ui.invalid",
+        DATABASE_URL="postgresql://localhost/test?sslmode=require",
+        SUPABASE_URL="https://project.invalid",
+        SUPABASE_JWKS_URL="https://project.invalid/auth/v1/.well-known/jwks.json",
+    )
+    env[field] = value
+    result = subprocess.run(
+        [sys.executable, "-c", "import app.db"], env=env, capture_output=True
+    )
+    assert result.returncode and b"RuntimeError" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "valid",
+        "expired",
+        "wrong_issuer",
+        "wrong_audience",
+        "unknown",
+        "anonymous",
+        "tampered",
+    ],
+)
+def test_supabase_jwt(system, monkeypatch, variant):
+    client, x = system
+    monkeypatch.setattr(access, "demo", False)
+    monkeypatch.setattr(db, "demo", False)
+    monkeypatch.setenv("SUPABASE_URL", "https://project.invalid")
+    key = ec.generate_private_key(ec.SECP256R1())
+    monkeypatch.setattr(
+        access,
+        "signing_keys",
+        lambda url: SimpleNamespace(
+            get_signing_key_from_jwt=lambda token: SimpleNamespace(key=key.public_key())
+        ),
+    )
+    with db.engine.connect() as c:
+        p = db.T["profiles"].c
+        sub = c.scalar(db.s.select(p.subject).where(p.role == "Patient"))
+    claims = dict(
+        sub=sub,
+        iss="https://project.invalid/auth/v1",
+        role="authenticated",
+        aud="authenticated",
+        iat=int(time.time()),
+        exp=int(time.time()) + 60,
+    )
+    claims.update(
+        {
+            "expired": {"exp": 1},
+            "wrong_issuer": {"iss": "test"},
+            "wrong_audience": {"aud": "test"},
+            "unknown": {"sub": db.uid()},
+            "anonymous": {"is_anonymous": True},
+        }.get(variant, {})
+    )
+    token = jwt.encode(
+        claims,
+        key if variant != "tampered" else ec.generate_private_key(ec.SECP256R1()),
+        algorithm="ES256",
+    )
+    client.headers["Authorization"] = "Bearer " + token
+    result = client.get("workspace")
+    assert result.status_code == ({"valid": 200, "unknown": 403}.get(variant, 401))
+    if variant == "valid":
+        assert [r["id"] for r in result.json()["data"]["patients"]] == [x["p"]]
+        assert client.get("system").status_code == 403
+        assert (
+            client.post(
+                "login", json={"login": "admin", "password": "demo"}
+            ).status_code
+            == 403
+        )
+
+
+@pytest.mark.parametrize("case", ["ok", "429", "503", "timeout", "invalid"])
+def test_sdk(monkeypatch, case):
+    monkeypatch.setenv("GEMINI_ENABLED", "true")
+    monkeypatch.setenv("GEMINI_MODEL", "demo-model")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+    sdk = MagicMock()
+    monkeypatch.setattr(genai, "Client", sdk)
+    generate = sdk.return_value.__enter__.return_value.models.generate_content
+    if case in ("429", "503"):
+        generate.side_effect = errors.APIError(
+            int(case), {"error": {"message": "failed"}}
+        )
+    elif case == "timeout":
+        generate.side_effect = TimeoutError
+    else:
+        generate.return_value.text = '["other"]' if case == "invalid" else '["visits"]'
+    values = {"revenue_INR": 10, "visits": 2}
+    keys, source = assistant.arrange("weekly", values)
+    assert source == ("Gemini ordering" if case == "ok" else "Local fallback")
+    assert keys == (["visits", "revenue_INR"] if case == "ok" else list(values))
+    assert generate.call_args.kwargs["contents"].endswith(json.dumps(values))
+
+
+def test_private_storage(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://project.invalid")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "sb_secret_test_only")
+
+    def fetch(url, headers, timeout):
+        assert (
+            "Authorization" not in headers
+            and headers["apikey"] == "sb_secret_test_only"
+        )
+        return httpx.Response(200, content=b"pdf", request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(storage.httpx, "get", fetch)
+    assert storage.storage("documents/example.pdf") == "cGRm"
+    with pytest.raises(access.HTTPException):
+        storage.storage("other/example.pdf")
+
+
+@pytest.mark.parametrize(
+    "channel,event",
+    [
+        ("NOTIFICATION", "inventory.low_stock"),
+        ("APPOINTMENT", "appointment.confirmed"),
+        ("APPOINTMENT", "appointment.cancelled"),
+        ("APPOINTMENT", "appointment.reminder"),
+        ("DAILY_REPORT", "report.daily"),
+    ],
+)
+def test_acknowledged_delivery(system, monkeypatch, channel, event):
+    c, x = system
+    monkeypatch.setenv("N8N_ENABLED", "true")
+    monkeypatch.setenv("N8N_WEBHOOK_SECRET", "x" * 32)
+    monkeypatch.setenv(
+        "N8N_" + channel + "_WEBHOOK_URL", "https://workflow.invalid/receiver"
+    )
+    calls = []
+
+    def post(url, **kw):
+        calls.append(url)
+        assert kw["headers"]["Idempotency-Key"] == kw["json"]["id"]
+        assert kw["json"]["event"] == event
+        assert kw["headers"]["X-MediSync-Secret"] == "x" * 32
+        return httpx.Response(202, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(automation.httpx, "post", post)
+    with db.engine.begin() as conn:
+        eid = automation.emit(conn, x["h"], event, x["a"])
+    assert automation.process(eid) == "Delivered"
+    assert automation.process(eid) is None and len(calls) == 1

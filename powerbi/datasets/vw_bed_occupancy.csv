@@ -1,0 +1,13 @@
+﻿hospital,ward,status,beds
+87528b61-efda-43a8-9406-db5c0291b4de,2182898b-415d-4c24-962c-e1dd30db2266,Available,5
+87528b61-efda-43a8-9406-db5c0291b4de,2182898b-415d-4c24-962c-e1dd30db2266,Occupied,12
+87528b61-efda-43a8-9406-db5c0291b4de,2b225ed3-78e4-4254-9bc4-52b0cb448902,Available,4
+87528b61-efda-43a8-9406-db5c0291b4de,2b225ed3-78e4-4254-9bc4-52b0cb448902,Occupied,12
+87528b61-efda-43a8-9406-db5c0291b4de,3d8a3da2-64e6-4004-a70a-9ed9d3ec5bab,Available,5
+87528b61-efda-43a8-9406-db5c0291b4de,3d8a3da2-64e6-4004-a70a-9ed9d3ec5bab,Occupied,12
+87528b61-efda-43a8-9406-db5c0291b4de,4c0b75ec-0131-411c-95d6-f20ebe11c670,Available,4
+87528b61-efda-43a8-9406-db5c0291b4de,4c0b75ec-0131-411c-95d6-f20ebe11c670,Occupied,12
+87528b61-efda-43a8-9406-db5c0291b4de,a0eb9fc2-0028-4aed-b173-e5ac3973d6d7,Available,4
+87528b61-efda-43a8-9406-db5c0291b4de,a0eb9fc2-0028-4aed-b173-e5ac3973d6d7,Occupied,13
+87528b61-efda-43a8-9406-db5c0291b4de,eb91bc6f-502a-4fee-bcd4-be0bad19cacd,Available,5
+87528b61-efda-43a8-9406-db5c0291b4de,eb91bc6f-502a-4fee-bcd4-be0bad19cacd,Occupied,12

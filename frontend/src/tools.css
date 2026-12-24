@@ -1,0 +1,139 @@
+aside {
+  background: linear-gradient(180deg, #09233e, #0a3851);
+}
+.toolbar,
+.finder {
+  position: relative;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  padding: 10px 4%;
+  background: white;
+  border-bottom: 1px solid #dae4eb;
+}
+.finder {
+  margin-left: auto;
+}
+.toolbar details {
+  margin: 0;
+}
+.pop {
+  position: absolute;
+  background: white;
+  box-shadow: 0 12px 35px #1233;
+  z-index: 30;
+  padding: 15px;
+  right: 0;
+  border-radius: 12px;
+  width: min(340px, 88vw);
+  max-height: 55vh;
+  overflow: auto;
+}
+.pop button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.compact aside {
+  display: none;
+}
+.compact .shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+button,
+a,
+article {
+  transition:
+    background-color 0.18s,
+    box-shadow 0.18s;
+}
+tbody tr:hover {
+  background: #e8f6fc;
+}
+.primary {
+  background: #006c73;
+}
+.stats article {
+  border-top: 3px solid #1585a3;
+}
+.stats article:nth-child(even) {
+  border-color: #0b9985;
+}
+.body header {
+  padding: 8px 4%;
+}
+.body h1 {
+  font-size: clamp(24px, 3vw, 34px);
+}
+.loading {
+  min-height: 270px;
+  border-radius: 12px;
+}
+[data-theme="dark"] body,
+[data-theme="dark"] .shell {
+  background: #081827;
+  color: #eaf3fa;
+}
+[data-theme="dark"]
+  :is(
+    article,
+    .panel,
+    button,
+    input,
+    select,
+    .toolbar,
+    .body header,
+    details,
+    .pop,
+    dialog,
+    th,
+    .login,
+    em,
+    .search
+  ) {
+  background: #142f44;
+  color: #ecf8ff;
+  border-color: #365269;
+  color-scheme: dark;
+}
+[data-theme="dark"]
+  :is(small, b, strong, a, .stats article strong, .body header small) {
+  color: #7de2da;
+}
+[data-theme="dark"] :is(.actions a, tbody tr:hover, button:hover) {
+  background: #20546a;
+  color: white;
+}
+[data-theme="dark"] [role="alert"] {
+  color: #ffafaf;
+}
+@media (max-width: 800px) {
+  .finder {
+    margin: 0;
+    position: static;
+  }
+  .toolbar {
+    gap: 5px;
+  }
+  .toolbar summary {
+    padding: 9px;
+  }
+  .body header {
+    flex-wrap: wrap;
+  }
+  .actions select {
+    max-width: 100%;
+  }
+}
+@media print {
+  .toolbar {
+    display: none;
+  }
+  html[data-theme] * {
+    color: black !important;
+    background: white !important;
+  }
+}
