@@ -43,7 +43,7 @@ The included snapshot has 1,000 patients, 30 doctors, 10 departments, 5,060 appo
 
 The application uses Pandas, NumPy, scikit-learn and joblib. Original validation chose linear regression for waiting time (9.23 minutes MAE) and a forest for no-show classification (0.510 ROC-AUC). A separate time-ordered review with validation and test gaps found 9.15 minutes MAE, 0.443 no-show ROC-AUC, 2.73 and 4.79 units of demand error, and 0.85 and 2.46 beds of direct occupancy error at seven and thirty days. Review candidates differ from deployed models. The no-show result is below chance. These estimates must not drive clinical decisions.
 
-The dedicated Supabase staging database reached Alembic 005 with an initial 18,097 synthetic rows. All seven staging roles signed in through React and FastAPI. The [workflow rehearsal](docs/STAGING_VALIDATION.md) added 87 records, bringing the staging total to 18,184. Keep the worker stopped until the 13 pending events are reviewed. Public deployment, n8n delivery and Gemini responses remain unverified. No independent audit or clinical validation is claimed.
+The dedicated Supabase staging database reached Alembic 005 with an initial 18,097 synthetic rows. All seven staging roles signed in through React and FastAPI. The [workflow rehearsal](docs/STAGING_VALIDATION.md) added 87 records before subsequent assistant tests. Keep the worker stopped until the 13 pending events are reviewed. [Gemini KPI ordering](docs/GEMINI_INTEGRATION.md) was tested through the local staging portal. Public deployment and n8n delivery remain unverified. No independent audit or clinical validation is claimed.
 
 ### Local Supabase staging
 
@@ -59,7 +59,7 @@ cd frontend
 node --env-file=.env.production node_modules/vite/bin/vite.js --host localhost --strictPort
 ```
 
-Open http://localhost:5173 and use a staging email account. Writes persist in Supabase. The API launcher forces staging, disables Gemini and n8n, and runs without migrations or imports. Keep the worker stopped. Use the [deployment checklist](docs/PORTFOLIO_RELEASE.md) for hosted origins and release checks.
+Open http://localhost:5173 and use a staging email account. Writes persist in Supabase. The API launcher forces staging, reads the backend Gemini opt-in and keeps n8n off. It runs without migrations or imports. Keep the worker stopped. Use the [deployment checklist](docs/PORTFOLIO_RELEASE.md) for hosted origins and release checks.
 
 ## Reproduce the demo
 

@@ -22,11 +22,17 @@ if __name__ == "__main__":
         if not settings.get(key):
             raise SystemExit(f"Missing staging setting {key}")
         os.environ[key] = settings[key]
+    gemini = settings.get("GEMINI_ENABLED", "false").lower() == "true"
+    if gemini:
+        for key in ("GEMINI_API_KEY", "GEMINI_MODEL"):
+            if not settings.get(key):
+                raise SystemExit(f"Missing staging setting {key}")
+            os.environ[key] = settings[key]
     os.environ.update(
         APP_ENV="staging",
         DEMO_MODE="false",
         FRONTEND_URL="http://localhost:5173",
-        GEMINI_ENABLED="false",
+        GEMINI_ENABLED=str(gemini).lower(),
         N8N_ENABLED="false",
     )
     uvicorn.run("app.main:app", host="127.0.0.1", port=8000, access_log=False)

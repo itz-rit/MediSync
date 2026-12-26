@@ -135,7 +135,7 @@ def test_supabase_jwt(system, monkeypatch, variant):
         )
 
 
-@pytest.mark.parametrize("case", ["ok", "429", "503", "timeout", "invalid"])
+@pytest.mark.parametrize("case", ["ok", "429", "503", "timeout", "invalid", "malformed", "empty"])
 def test_sdk(monkeypatch, case):
     monkeypatch.setenv("GEMINI_ENABLED", "true")
     monkeypatch.setenv("GEMINI_MODEL", "demo-model")
@@ -150,12 +150,59 @@ def test_sdk(monkeypatch, case):
     elif case == "timeout":
         generate.side_effect = TimeoutError
     else:
-        generate.return_value.text = '["other"]' if case == "invalid" else '["visits"]'
+        generate.return_value.text = {
+            "invalid": '["other"]', "malformed": "{", "empty": "[]"
+        }.get(case, '["visits"]')
     values = {"revenue_INR": 10, "visits": 2}
     keys, source = assistant.arrange("weekly", values)
     assert source == ("Gemini ordering" if case == "ok" else "Local fallback")
     assert keys == (["visits", "revenue_INR"] if case == "ok" else list(values))
     assert generate.call_args.kwargs["contents"].endswith(json.dumps(values))
+
+
+def test_briefings_and_fallback(system, monkeypatch):
+    from decimal import Decimal
+
+    client, _ = system
+    monkeypatch.setattr(
+        assistant, "forecast",
+        lambda *args: [{"week": Decimal("3.25"), "name": "local-only", "shortage": True}],
+    )
+    monkeypatch.setenv("GEMINI_ENABLED", "true")
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    sdk = MagicMock()
+    monkeypatch.setattr(genai, "Client", sdk)
+    generate = sdk.return_value.__enter__.return_value.models.generate_content
+    generate.return_value.text = '["visits"]'
+    for question, metric in [
+        ("Hospital operational summary", "visits"),
+        ("Appointment trends", "previous_week_bookings"),
+        ("Bed occupancy", "occupied_beds"),
+        ("Pharmacy demand", "projected_demand_7d_units"),
+        ("Revenue analytics", "previous_week_same_days_INR"),
+        ("Administrative KPI interpretation", "bookings"),
+    ]:
+        question += " private-canary 0000000000"
+        result = client.post("ai/chat", json={"question": question}).json()
+        assert result["source"] == "Gemini ordering" and metric in result["kpis"]
+        prompt = generate.call_args.kwargs["contents"]
+        assert "local-only" not in prompt
+        if metric == "projected_demand_7d_units":
+            assert result["kpis"][metric] == 3.25
+        schema = generate.call_args.kwargs["config"].response_json_schema
+        assert set(schema["items"]["enum"]) == set(result["kpis"])
+        assert "private-canary" not in prompt and "0000000000" not in prompt
+        assert json.loads(prompt[prompt.index("{"):]) == result["kpis"]
+    assert generate.call_count == 6
+    generate.side_effect = TimeoutError
+    request = {"question": "Visits today"}
+    first = client.post("ai/chat", json=request).json()
+    assert first["source"] == "Local fallback"
+    assert client.post("ai/chat", json=request).json() == first
+    client.headers["Authorization"] = "Bearer token6"
+    assert client.post("ai/chat", json=request).status_code == 403
+    assert generate.call_count == 8
 
 
 def test_private_storage(monkeypatch):

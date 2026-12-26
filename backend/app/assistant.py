@@ -9,12 +9,13 @@ from .predictions import forecast
 
 router = APIRouter(prefix="/api/v1/ai")
 
-BRIEFINGS = {"summary", "weekly", "revenue", "inventory"}
+BRIEFINGS = {"summary", "weekly", "revenue", "inventory", "appointments", "occupancy"}
 AGGREGATES = frozenset(
     "bookings visits completion_pct cancellation_pct no_show_pct wait_minutes "
     "consultation_minutes revenue_INR outstanding_INR collection_pct occupancy_now_pct "
     "stay_days stockout_now_pct inventory_turnover_units consumption_to_current_stock "
-    "previous_week_same_days_INR".split()
+    "previous_week_same_days_INR previous_week_bookings previous_week_visits "
+    "projected_demand_7d_units projected_shortage_batches occupied_beds total_beds".split()
 )
 
 
@@ -38,9 +39,9 @@ def arrange(topic, kpis):
         return list(kpis), "Local"
     try:
         prompt = (
-            "Order these hospital KPI names for a "
+            "Prioritize relevant hospital KPI keys for a "
             + topic
-            + " briefing. Respond with a JSON array containing only keys. "
+            + " briefing. Return a JSON array of up to six exact keys from this object. "
             + json.dumps(kpis, allow_nan=False)
         )
         from google import genai
@@ -49,23 +50,30 @@ def arrange(topic, kpis):
         options = types.HttpOptions(
             timeout=10000, retry_options=types.HttpRetryOptions(attempts=1)
         )
-        with genai.Client(api_key=key, http_options=options) as client:
+        with genai.Client(api_key=key, vertexai=False, http_options=options) as client:
             res = client.models.generate_content(
                 model=model,
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    response_schema=list[str],
+                    response_json_schema={
+                        "type": "array",
+                        "items": {"type": "string", "enum": list(kpis)},
+                        "minItems": 1,
+                        "maxItems": 6,
+                    },
                     temperature=0,
+                    max_output_tokens=512,
                 ),
             )
         keys = json.loads(res.text or "[]")
         if (
             isinstance(keys, list)
-            and keys
+            and 1 <= len(keys) <= 6
             and all(isinstance(k, str) and k in kpis for k in keys)
         ):
             return list(dict.fromkeys(keys + list(kpis))), "Gemini ordering"
+        logging.getLogger(__name__).warning("Gemini returned an invalid KPI ranking")
     except Exception as exc:
         logging.getLogger(__name__).warning(
             "Gemini unavailable (%s)", type(exc).__name__
@@ -77,17 +85,40 @@ def briefing(c, h, topic):
     from .analytics import summary
 
     end = date.fromisoformat(now()[:10])
-    start = (
-        end - timedelta(days=end.weekday()) if topic in ("weekly", "revenue") else end
-    )
+    compare = topic in ("weekly", "revenue", "appointments")
+    start = end - timedelta(days=end.weekday()) if compare else end
     current = summary(c, h, start, end, "")
     k = current["kpis"]
     notes = []
-    if topic in ("revenue", "weekly"):
+    if compare:
         prior = summary(c, h, start - timedelta(days=7), end - timedelta(days=7), "")
         k["previous_week_same_days_INR"] = prior["kpis"]["revenue_INR"]
+        if topic in ("appointments", "weekly"):
+            for metric in ("bookings", "visits"):
+                previous = prior["kpis"][metric]
+                k["previous_week_" + metric] = previous
+                notes.append(
+                    f"{metric.capitalize()} changed by {k[metric] - previous:+d} "
+                    "compared with the same days last week."
+                )
+        if topic in ("revenue", "weekly"):
+            delta = k["revenue_INR"] - k["previous_week_same_days_INR"]
+            notes.append(
+                f"Revenue changed by INR {delta:+.2f} versus the same days last week."
+            )
+    if topic == "occupancy":
+        beds = db.T["beds"].c
+        states = list(c.scalars(db.s.select(beds.status).where(beds.hospital == h)))
+        k.update(occupied_beds=states.count("Occupied"), total_beds=len(states))
+        notes.append(f"{k['occupied_beds']} of {len(states)} beds are occupied.")
     if topic in ("inventory", "summary", "weekly"):
-        low = [r["name"] for r in forecast(c, h, True) if r["shortage"]]
+        demand = forecast(c, h, True)
+        low = [r["name"] for r in demand if r["shortage"]]
+        if topic == "inventory":
+            # PostgreSQL SUM(bigint) yields Decimal. Normalize just this
+            # aggregate before applying the strict JSON number allowlist.
+            k["projected_demand_7d_units"] = round(sum(float(r["week"]) for r in demand), 2)
+            k["projected_shortage_batches"] = len(low)
         notes.append(
             "Review seven-day projected shortages for " + ", ".join(low[:10])
             if low
@@ -115,6 +146,8 @@ def briefing(c, h, topic):
             "payments",
             "invoices",
             "beds",
+            "admissions",
+            "medicines",
             "stock_transactions",
         ],
     )
@@ -139,18 +172,20 @@ def chat(data: Chat, u=Depends(admin)):
             key
             for key, terms in [
                 ("revenue", ["revenue", "income"]),
-                ("inventory", ["stock", "medicine", "inventory"]),
+                ("inventory", ["stock", "medicine", "inventory", "pharmacy", "demand"]),
+                ("appointments", ["appointment", "booking trend"]),
+                ("occupancy", ["occupancy", "bed"]),
                 ("weekly", ["week"]),
                 (
                     "summary",
                     [
                         "visit",
                         "wait",
-                        "occupancy",
                         "cancellation",
                         "operations",
                         "summary",
-                        "bed",
+                        "operational",
+                        "kpi",
                     ],
                 ),
             ]

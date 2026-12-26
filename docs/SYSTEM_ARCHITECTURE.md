@@ -7,7 +7,7 @@ The React client uses FastAPI for all hospital writes. SQLAlchemy manages relati
 - This is synthetic staging only. The React app sends a signed access token to FastAPI. FastAPI verifies issuer, audience, signature, expiry and role, then checks the signed session and subject against auth.sessions and enforces the mapped profile and disabled status. The backend requires read access to session IDs and user IDs. Browser roles have no direct application table or view privileges.
 - Logout ends the current Supabase session and clears browser storage. A revoked session fails even while its JWT remains within its signed lifetime. Network failure during logout can still leave a server session active.
 - The backend uses a privileged database connection. RLS is enabled on application tables and the backend enforces role and hospital scope. Storage service credentials stay server-side.
-- The optional Google Gen AI SDK receives only approved numeric aggregates or nulls and a fixed topic. The application renders results locally. The worker sends a record reference and event metadata only. Both integrations are disabled in this rehearsal.
+- The [Gemini integration](GEMINI_INTEGRATION.md) sends a fixed topic and approved numeric aggregates or nulls through the Google Gen AI SDK. A per-request schema restricts the response to known keys. FastAPI validates the ranking and renders all figures and notes locally. Local staging honors the Gemini opt-in. The n8n worker remains stopped.
 
 ## System
 ```mermaid

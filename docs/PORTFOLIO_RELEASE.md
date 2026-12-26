@@ -51,7 +51,7 @@ Verify unauthenticated workspace requests return 401, a patient cannot access /s
 
 - Staging browser grants on public.alembic_version were revoked and [verified](STAGING_VALIDATION.md#migration-metadata-permissions-verified-on-26-december-2026). After restoring or recreating the table, recheck effective browser privileges, PUBLIC and inherited grants, and run `python -m alembic current --check-heads` with the migration role.
 - Review the upstream pooler session reporting SSL off. Direct verify-full passed locally. Repeat from the target runtime with the approved CA. Require approval for connection changes.
-- Keep both provider flags false. Never run the synthetic importer again against this database. The [deployment procedure](DEPLOYMENT_GUIDE.md) covers the two hosted origins, validation and cost assumptions.
+- Keep both provider flags false on hosted services until separately approved. Local staging uses the [tested Gemini configuration](GEMINI_INTEGRATION.md). Never run the synthetic importer again against this database. The [deployment procedure](DEPLOYMENT_GUIDE.md) covers the two hosted origins, validation and cost assumptions.
 
 ## 2 · Gemini
 
