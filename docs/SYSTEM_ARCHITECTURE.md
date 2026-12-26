@@ -1,6 +1,13 @@
 # System architecture
 
-The React client uses FastAPI for all hospital writes. SQLAlchemy manages relational data, while Alembic upgrades the schema. The local process reads trusted joblib artifacts. The worker is a separate process. Generated files are currently stored in the database.
+The React client uses FastAPI for all hospital writes. SQLAlchemy manages relational data, while Alembic upgrades the schema. The local process reads trusted joblib artifacts. The worker is a separate process. PostgreSQL stores generated reports. Private Supabase Storage holds uploaded staging PDFs, with object references in patient_documents.
+
+## Trust boundaries
+
+- This is synthetic staging only. The React app sends a signed access token to FastAPI. FastAPI verifies issuer, audience, signature, expiry and role, then checks the signed session and subject against auth.sessions and enforces the mapped profile and disabled status. The backend requires read access to session IDs and user IDs. Browser roles have no direct application table or view privileges.
+- Logout ends the current Supabase session and clears browser storage. A revoked session fails even while its JWT remains within its signed lifetime. Network failure during logout can still leave a server session active.
+- The backend uses a privileged database connection. RLS is enabled on application tables and the backend enforces role and hospital scope. Storage service credentials stay server-side.
+- The optional Google Gen AI SDK receives only approved numeric aggregates or nulls and a fixed topic. The application renders results locally. The worker sends a record reference and event metadata only. Both integrations are disabled in this rehearsal.
 
 ## System
 ```mermaid

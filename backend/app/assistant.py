@@ -9,12 +9,26 @@ from .predictions import forecast
 
 router = APIRouter(prefix="/api/v1/ai")
 
+BRIEFINGS = {"summary", "weekly", "revenue", "inventory"}
+AGGREGATES = frozenset(
+    "bookings visits completion_pct cancellation_pct no_show_pct wait_minutes "
+    "consultation_minutes revenue_INR outstanding_INR collection_pct occupancy_now_pct "
+    "stay_days stockout_now_pct inventory_turnover_units consumption_to_current_stock "
+    "previous_week_same_days_INR".split()
+)
+
 
 class Chat(BaseModel):
     question: str = Field(min_length=2, max_length=300)
 
 
 def arrange(topic, kpis):
+    # Fail closed if future analytics add text, identifiers or unreviewed metrics.
+    if topic not in BRIEFINGS or any(
+        name not in AGGREGATES or (value is not None and type(value) not in (int, float))
+        for name, value in kpis.items()
+    ):
+        return list(kpis), "Local fallback"
     key, model = env("GEMINI_API_KEY"), env("GEMINI_MODEL", "")
     if (
         env("GEMINI_ENABLED", "false").lower() != "true"
@@ -27,7 +41,7 @@ def arrange(topic, kpis):
             "Order these hospital KPI names for a "
             + topic
             + " briefing. Respond with a JSON array containing only keys. "
-            + json.dumps(kpis)
+            + json.dumps(kpis, allow_nan=False)
         )
         from google import genai
         from google.genai import types

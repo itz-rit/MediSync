@@ -43,7 +43,7 @@ The included snapshot has 1,000 patients, 30 doctors, 10 departments, 5,060 appo
 
 The application uses Pandas, NumPy, scikit-learn and joblib. Original validation chose linear regression for waiting time (9.23 minutes MAE) and a forest for no-show classification (0.510 ROC-AUC). A separate time-ordered review with validation and test gaps found 9.15 minutes MAE, 0.443 no-show ROC-AUC, 2.73 and 4.79 units of demand error, and 0.85 and 2.46 beds of direct occupancy error at seven and thirty days. Review candidates differ from deployed models. The no-show result is below chance. These estimates must not drive clinical decisions.
 
-The dedicated Supabase staging database reached Alembic 005 with 18,097 synthetic rows and seven verified Auth mappings. Public deployment, n8n delivery and Gemini responses remain unverified. No independent audit or clinical validation is claimed.
+The dedicated Supabase staging database reached Alembic 005 with an initial 18,097 synthetic rows. All seven staging roles signed in through React and FastAPI. The [workflow rehearsal](docs/STAGING_VALIDATION.md) added 87 records, bringing the staging total to 18,184. Keep the worker stopped until the 13 pending events are reviewed. Public deployment, n8n delivery and Gemini responses remain unverified. No independent audit or clinical validation is claimed.
 
 ### Local Supabase staging
 
@@ -128,7 +128,7 @@ The public display at http://localhost:5173/#display shows doctor names and toke
 
 ## Optional processes
 
-Run `.\.venv\Scripts\python.exe worker.py` from backend to process the outbox on a one-minute schedule. Leave N8N_ENABLED=false to simulate delivery. Daily reports default to 18:00 hospital time. See [n8n instructions](docs/N8N_INTEGRATION.md) before enabling any live endpoint.
+On an isolated local demo only, run `.\.venv\Scripts\python.exe worker.py` from backend to process the outbox on a one-minute schedule. Leave N8N_ENABLED=false to simulate delivery. Daily reports default to 18:00 hospital time. See [n8n instructions](docs/N8N_INTEGRATION.md) before enabling any live endpoint.
 
 From the repository root run `backend\.venv\Scripts\python.exe ml\train_all.py` to train again. This creates a new model version and validation samples. Use `.\.venv\Scripts\python.exe export_bi.py` from backend to refresh the Power BI exports. Run `node advanced-check.mjs` in frontend after training to verify advanced navigation with seeded data. Leave GEMINI_ENABLED=false for local responses.
 

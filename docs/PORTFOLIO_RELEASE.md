@@ -4,12 +4,12 @@ This is a staging plan. No public services have been deployed. Keep the workspac
 
 ## Staging handoff
 
-The approved synthetic import is complete. Do not repeat it. Revision 005 has 52 application tables, 12 views, 99 validated foreign keys and 18,097 records. The extra public table tracks Alembic. All seven profiles match confirmed Auth identities. Local credentials and sessions stayed out of PostgreSQL.
+The approved synthetic import is complete. Do not repeat it. Revision 005 has 52 application tables, 12 views, 99 validated foreign keys and an initial 18,097 records. The extra public table tracks Alembic. All seven profiles match confirmed Auth identities. Local credentials and sessions stayed out of PostgreSQL.
 
 - Follow the [loopback instructions](../README.md#local-supabase-staging). Staging allows five seconds of clock skew on token issuance only.
 - Run `python provision_supabase_users.py` from backend for a read-only inventory. Keep `.env.supabase-credentials` and `.env.role-map` private and off both hosting platforms.
-- Verify Super Administrator password login separately. Review the pooler connection before release. The client negotiated TLS but the upstream session reported SSL off in pg_stat_ssl.
-- Consultations and prescriptions are empty in this snapshot. Exercise clinical writes in the isolated fixture. A private synthetic PDF remains under documents/staging-check/ for access checks.
+- All seven browser logins passed. See the [staging rehearsal](STAGING_VALIDATION.md). Review the pooler connection before release. The client negotiated TLS but the upstream session reported SSL off in pg_stat_ssl.
+- The original import had no consultations or prescriptions. The live rehearsal added one of each. Leave the workflow worker off pending outbox review. A private synthetic PDF remains under documents/staging-check/ for access checks.
 
 ## 1 · Supabase
 
@@ -47,9 +47,16 @@ select count(*) from public.patients;
 
 Verify unauthenticated workspace requests return 401, a patient cannot access /system, and each profile sees only its permitted records. Never grant direct browser access to resolve a failed API request.
 
+## Release gates
+
+- Review the direct browser grants on alembic_version and the upstream pooler session reporting SSL off. See [security findings](STAGING_VALIDATION.md). Obtain the project CA from Database Settings before testing direct verify-full. Require approval for connection changes.
+- Keep both provider flags false. Never run the synthetic importer again against this database. The [deployment procedure](DEPLOYMENT_GUIDE.md) covers the two hosted origins, validation and cost assumptions.
+
 ## 2 · Gemini
 
-In [Google AI Studio → API keys](https://aistudio.google.com/apikey) choose Create API key, select an approved project and copy the key into the backend secret GEMINI_API_KEY. Select a generateContent model available to that project with structured JSON support. Copy its exact ID into GEMINI_MODEL. Set GEMINI_ENABLED=true only after approval. The [Google Gen AI SDK](https://ai.google.dev/gemini-api/docs/libraries) receives a fixed topic and aggregate numbers. It can prioritize known KPI keys only. The server renders figures and precomputed notes. It does not ask the model to perform SQL, offer medical advice or write unverified conclusions.
+Use the [API keys page](https://aistudio.google.com/apikey). Choose an authorized project without paid billing, confirm the free tier and choose Create API key. Restrict the key to the Gemini API. Save it only in the ignored backend environment as GEMINI_API_KEY. Set GEMINI_MODEL=gemini-3.5-flash-lite after confirming availability for the key. Check [structured output support](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) and [current free quotas and data terms](https://ai.google.dev/gemini-api/docs/pricing). Never enable billing for this check.
+
+Set GEMINI_ENABLED=true only after approval. The [Google Gen AI SDK](https://ai.google.dev/gemini-api/docs/libraries) receives a fixed topic and aggregate numbers. It can prioritize known KPI keys only. The server renders figures and precomputed notes. It does not ask the model to perform SQL, offer medical advice or write unverified conclusions.
 
 Test Visits today and match the figures against Business intelligence for the same dates. Gemini ordering indicates a validated provider response. Local fallback indicates a failed or unusable response. Confirm the provider's quota and data-use policy before testing. Turn the flag off to return to deterministic mode.
 

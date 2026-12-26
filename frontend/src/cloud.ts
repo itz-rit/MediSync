@@ -23,7 +23,7 @@ export async function signIn(values: object) {
 }
 export async function signOut() {
   const base = import.meta.env.VITE_SUPABASE_URL;
-  await fetch(base + "/auth/v1/logout", {
+  await fetch(base + "/auth/v1/logout?scope=local", {
     method: "POST",
     headers: {
       Authorization: "Bearer " + sessionStorage.token,

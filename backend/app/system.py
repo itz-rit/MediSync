@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from . import db
 from .db import T, s, insert
 from .controls import admin, check
+from .automation import emit
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/v1")
@@ -76,7 +77,8 @@ class Settings(BaseModel):
 @router.post("/system/notice")
 def notice(body: Settings, u=Depends(superuser)):
     with db.engine.begin() as c:
-        insert(c, u.hospital, "notifications", patient=None, message=body.message)
+        notice_id = insert(c, u.hospital, "notifications", patient=None, message=body.message)
+        emit(c, u.hospital, "admin.notice", notice_id)
         insert(
             c,
             u.hospital,

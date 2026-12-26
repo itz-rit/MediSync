@@ -60,6 +60,8 @@ def test_staging_origin(origin, valid):
     "variant",
     [
         "valid",
+        "logged_out",
+        "missing_session",
         "staging_skew",
         "staging_future",
         "staging_expired",
@@ -75,6 +77,7 @@ def test_staging_origin(origin, valid):
 def test_supabase_jwt(system, monkeypatch, variant):
     client, x = system
     monkeypatch.setattr(access, "demo", False)
+    monkeypatch.setattr(access, "active_session", lambda c, sid, sub: variant != "logged_out")
     monkeypatch.setattr(db, "demo", False)
     monkeypatch.setenv("SUPABASE_URL", "https://project.invalid")
     key = ec.generate_private_key(ec.SECP256R1())
@@ -89,6 +92,7 @@ def test_supabase_jwt(system, monkeypatch, variant):
         p = db.T["profiles"].c
         sub = c.scalar(db.s.select(p.subject).where(p.role == "Patient"))
     claims = dict(
+        session_id=db.uid(),
         sub=sub,
         iss="https://project.invalid/auth/v1",
         role="authenticated",
@@ -110,6 +114,8 @@ def test_supabase_jwt(system, monkeypatch, variant):
         }.get(variant, {})
     )
     monkeypatch.setenv("APP_ENV", "staging" if variant.startswith("staging") else "production")
+    if variant == "missing_session":
+        del claims["session_id"]
     token = jwt.encode(
         claims,
         key if variant != "tampered" else ec.generate_private_key(ec.SECP256R1()),
@@ -173,6 +179,7 @@ def test_private_storage(monkeypatch):
     "channel,event",
     [
         ("NOTIFICATION", "inventory.low_stock"),
+        ("NOTIFICATION", "admin.notice"),
         ("APPOINTMENT", "appointment.confirmed"),
         ("APPOINTMENT", "appointment.cancelled"),
         ("APPOINTMENT", "appointment.reminder"),
@@ -200,3 +207,55 @@ def test_acknowledged_delivery(system, monkeypatch, channel, event):
         eid = automation.emit(conn, x["h"], event, x["a"])
     assert automation.process(eid) == "Delivered"
     assert automation.process(eid) is None and len(calls) == 1
+
+
+@pytest.mark.parametrize("topic,values", [
+    ("free text", {"visits": 1}),
+    ("summary", {"patient": 123}),
+    ("summary", {"visits": "synthetic name"}),
+])
+def test_aggregate_boundary(monkeypatch, topic, values):
+    monkeypatch.setenv("GEMINI_ENABLED", "true")
+    monkeypatch.setenv("GEMINI_API_KEY", "fixture")
+    monkeypatch.setenv("GEMINI_MODEL", "fixture")
+    sdk = MagicMock()
+    monkeypatch.setattr(genai, "Client", sdk)
+    assert assistant.arrange(topic, values) == (list(values), "Local fallback")
+    sdk.assert_not_called()
+
+
+def test_notice_outbox_contains_reference_only(system):
+    client, _ = system
+    body = {"message": "Synthetic operations notice"}
+    assert client.post("system/notice", json=body).status_code == 403
+    client.headers["Authorization"] = "Bearer token0"
+    assert client.post("system/notice", json=body).status_code == 200
+    with db.engine.connect() as conn:
+        event = conn.execute(automation.E.select()).one()
+        notice = conn.execute(db.T["notifications"].select()).one()
+        assert event.name == "admin.notice" and event.status == "Pending"
+        assert json.loads(event.payload) == {"record": notice.id}
+
+
+def test_retry_schedule_and_stable_id(system, monkeypatch):
+    from datetime import datetime, timedelta
+
+    _, x = system
+    clock = datetime(2026, 1, 1)
+    monkeypatch.setattr(automation, "now", lambda: clock.isoformat())
+    seen = []
+
+    def offline(row):
+        seen.append(row.id)
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(automation, "send", offline)
+    with db.engine.begin() as conn:
+        eid = automation.emit(conn, x["h"], "appointment.reminder", x["a"])
+    for seconds in (60, 120, 240):
+        assert automation.process(eid) == "Pending"
+        clock += timedelta(seconds=seconds - 1)
+        assert automation.process(eid) is None
+        clock += timedelta(seconds=1)
+    assert automation.process(eid) == "Failed"
+    assert seen == [eid] * 4

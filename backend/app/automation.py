@@ -57,13 +57,16 @@ def send(row):
     secret = env("N8N_WEBHOOK_SECRET", "")
     if not url.startswith("https://") or len(secret) < 32:
         raise ValueError("Invalid webhook settings")
+    payload = json.loads(row.payload)
+    if not isinstance(payload, dict) or not isinstance(payload.get("record"), str):
+        raise ValueError("Missing event reference")
     response = httpx.post(
         url,
         json={
             "id": row.id,
             "event": row.name,
             "created": row.created,
-            **json.loads(row.payload),
+            "record": payload["record"],
         },
         headers={"X-MediSync-Secret": secret, "Idempotency-Key": row.id},
         timeout=min(30, max(1, int(env("N8N_TIMEOUT", "8")))),

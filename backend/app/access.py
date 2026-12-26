@@ -3,6 +3,7 @@ from fastapi import Request, HTTPException
 import jwt
 import time
 from functools import lru_cache
+from uuid import UUID
 
 
 @lru_cache(maxsize=1)
@@ -13,6 +14,15 @@ def signing_keys(url):
 def check(condition, message="Invalid input", code=422):
     if not condition:
         raise HTTPException(code, message)
+
+
+def active_session(connection, session_id, subject):
+    # Supabase removes the session on logout before the signed JWT expires.
+    return connection.scalar(
+        s.text("SELECT EXISTS (SELECT 1 FROM auth.sessions "
+               "WHERE id = :sid AND user_id = :subject)"),
+        {"sid": session_id, "subject": subject},
+    )
 
 
 def auth(request: Request):
@@ -45,7 +55,7 @@ def auth(request: Request):
                 audience="authenticated",
                 issuer=env("SUPABASE_URL") + "/auth/v1",
                 options={
-                    "require": ["exp", "sub", "iat", "role"],
+                    "require": ["exp", "sub", "iat", "role", "session_id"],
                     "verify_iat": not staging,
                 },
             )
@@ -61,13 +71,15 @@ def auth(request: Request):
                 "Invalid profile",
                 401,
             )
-            cond = t.c.subject == claims["sub"]
+            sid, subject = UUID(claims["session_id"]), UUID(claims["sub"])
+            cond = t.c.subject == str(subject)
         except Exception:
             raise HTTPException(401, "Invalid session")
     with engine.connect() as c:
+        if not demo:
+            check(active_session(c, sid, subject), "Session ended", 401)
         u = c.execute(t.select().where(cond)).mappings().first()
-    check(u and u.role in roles, "Access denied", 403)
-    with engine.connect() as c:
+        check(u and u.role in roles, "Access denied", 403)
         check(
             not c.scalar(
                 T["disabled_users"]

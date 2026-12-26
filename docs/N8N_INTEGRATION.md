@@ -16,6 +16,21 @@ Example envelope with illustrative UUIDs
 
 Appointment events use created, confirmed, rescheduled, cancelled, reminder, completed and no_show after the appointment. prefix. Avoid sending two confirmations for created and confirmed. Patient events use patient.admitted and patient.discharged with the admission ID. Inventory events use inventory.low_stock and inventory.expiring with the batch record ID. invoice.created contains the invoice ID. connection.test uses a random reference. All use the same envelope.
 
+## Existing workflow handoff
+
+Keep the staging worker stopped. Even simulation consumes pending events. Review all 13 pending rehearsal IDs before authorizing processing. Use a sanitized export of the existing workflow to check node mappings. Remove credentials, webhook paths, pinned results and recipient details before sharing.
+
+| Trigger | Receiver action |
+| --- | --- |
+| appointment.confirmed | Send one confirmation through the existing appointment branch. Suppress appointment.created as a duplicate notification. |
+| appointment.cancelled | Cancel any scheduled reminder and route the cancellation. |
+| appointment.reminder | Check current booking status and the authorized destination before delivery. |
+| admin.notice | Route a Super Administrator notice reference to the administrative test branch. The event omits the text. |
+| inventory.low_stock | Route the medicine batch reference to the stock branch. |
+| report.daily | Use a separately authorized report reader. Avoid duplicate daily schedules. |
+
+Run a non-delivering copy with an explicit test recipient allowlist. Require the three HTTPS endpoints and shared header secret together. Return a test error before durable acceptance, verify the same idempotency key on retries, then acknowledge duplicate IDs without repeating actions. Never forward the service role key.
+
 ## Verification
 
 Use a non-delivering test branch. Compare webhook ID to the execution log. Test notification connectivity separately from booking and daily report events. The worker selects appointments for tomorrow and batches expiring in 30 days. The latest daily report is built once per hospital per day after the configured time. A high score can enqueue a reminder on explicit scoring. The worker leases a record for five minutes. Automatic retries use 60, 120 and 240 seconds, then Failed after the fourth unsuccessful attempt. Manual retry retains the event ID. In staging, deliberately return an error and confirm this behavior and duplicate suppression. Delivered means the webhook accepted the request. It is not proof of mailbox delivery.
