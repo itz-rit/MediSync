@@ -6,11 +6,12 @@ rules={
  'key material':r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
  'service token':r'(?:sb_secret_|AIza|github_pat_|ghp_|sk-proj-)[\w-]{24,}',
  'database password':r'postgres(?:ql)?(?:\+psycopg)?://[^\s/:]+:[a-zA-Z0-9_.%!-]{6,}@',
- 'assigned secret':r'(?im)^\s*(?:SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|N8N_WEBHOOK_SECRET)[ \t]*=[ \t]*[^\s]{10,}',
- 'backend setting in bundle':r'GEMINI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|N8N_WEBHOOK_SECRET|DATABASE_URL|Meridian!26-'
+ 'assigned secret':r'(?im)^\s*(?:SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|N8N_WEBHOOK_SECRET|N8N_CALLBACK_SECRET|N8N_APPROVED_EVENTS)[ \t]*=[ \t]*[^\s]{10,}',
+ 'backend setting in bundle':r'GEMINI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|N8N_WEBHOOK_SECRET|N8N_CALLBACK_SECRET|N8N_APPROVED_EVENTS|DATABASE_URL|Meridian!26-'
 }
 exclude={'.git','.venv','node_modules','.checkpoints','.npm-cache','.uv-cache','__pycache__','dist','.pytest_cache','.ruff_cache'}
 def files():
+ yield root/'n8n'/'medisync-automation.json'
  for folder in [root/'backend',root/'frontend',root/'docs',root/'ml',root/'powerbi']:
     import os
     for base,dirs,items in os.walk(folder):

@@ -3,9 +3,8 @@
 import os
 from pathlib import Path
 
-from dotenv import dotenv_values
 import uvicorn
-
+from dotenv import dotenv_values
 
 if __name__ == "__main__":
     settings = dotenv_values(
@@ -28,11 +27,16 @@ if __name__ == "__main__":
             if not settings.get(key):
                 raise SystemExit(f"Missing staging setting {key}")
             os.environ[key] = settings[key]
+    callback = settings.get("N8N_CALLBACK_SECRET") or ""
+    if callback and callback == settings.get("N8N_WEBHOOK_SECRET"):
+        raise SystemExit("Use separate inbound and callback credentials")
     os.environ.update(
         APP_ENV="staging",
         DEMO_MODE="false",
         FRONTEND_URL="http://localhost:5173",
         GEMINI_ENABLED=str(gemini).lower(),
         N8N_ENABLED="false",
+        N8N_CALLBACK_SECRET=callback,
+        N8N_EMAIL_ENABLED="false",
     )
     uvicorn.run("app.main:app", host="127.0.0.1", port=8000, access_log=False)

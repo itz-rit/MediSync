@@ -63,9 +63,7 @@ Test Visits today and match the figures against Business intelligence for the sa
 
 ## 3 · n8n
 
-Open your existing workflow in n8n and use the editor menu → Download to export a sanitized copy for mapping review. Remove example patient data and pinned outputs. No export was available here. In a test copy, select each Webhook node → Parameters → POST → Authentication → Header Auth. Create a credential named X-MediSync-Secret with a random value of at least 32 characters. Use that same value as N8N_WEBHOOK_SECRET. Select the Production URL after reviewing the branch, then publish or activate only with permission. Copy the three endpoint URLs into N8N_APPOINTMENT_WEBHOOK_URL, N8N_NOTIFICATION_WEBHOOK_URL and N8N_DAILY_REPORT_WEBHOOK_URL. Set N8N_ENABLED=true on the API and worker together only in the controlled test. The [integration guide](N8N_INTEGRATION.md) defines the full payload contract.
-
-Route appointment.confirmed, appointment.cancelled and appointment.reminder to the existing mail logic and the authorized administrator branch. Do not send a second confirmation on appointment.created. Use inventory.low_stock for stock alerts, report.daily for the scheduled report and connection.test for a non-sending health branch. Use the event ID as a durable deduplication key. Per-event references require a separately authorized recipient mapping. A 2xx response proves webhook acknowledgment only. Verify the actual test recipient and workflow execution log separately. If the workflow already sends a daily email, disable its duplicate schedule in the test copy before enabling MediSync scheduling.
+Import the [inactive workflow](../n8n/medisync-automation.json) as a new workflow. Follow the [local configuration and outbox review](N8N_INTEGRATION.md). Keep both delivery flags off, leave dryRun true and do not process the staging backlog. The loopback callback is scoped to synthetic staging. Hosted delivery requires a separate security review and explicit permission.
 
 ## 4 · Hosting after approval
 

@@ -1,12 +1,18 @@
+import json
+import secrets
 from datetime import datetime, timedelta
-import json, httpx, secrets
+from urllib.parse import urlsplit
+
+import httpx
 from fastapi import APIRouter, Depends
+
 from . import db
-from .db import T, s, insert, env, now
 from .access import check
 from .controls import admin
+from .db import T, env, insert, now, s
 
 router = APIRouter(prefix="/api/v1/automation")
+require_admin = Depends(admin)
 E, D, L = T["automation_events"], T["delivery"], T["automation_execution_logs"]
 
 
@@ -55,10 +61,35 @@ def send(row):
     if not url:
         return "Simulated"
     secret = env("N8N_WEBHOOK_SECRET", "")
-    if not url.startswith("https://") or len(secret) < 32:
+    endpoint = urlsplit(url)
+    # Only the local staging instance may use plain HTTP. Never follow redirects.
+    route = {
+        "APPOINTMENT": "appointments",
+        "NOTIFICATION": "notifications",
+        "DAILY_REPORT": "daily-reports",
+    }[target(row.name)]
+    local = env("APP_ENV") == "staging" and url in {
+        f"http://{host}:5678/{prefix}/medisync/{route}"
+        for host in ("127.0.0.1", "localhost")
+        for prefix in ("webhook", "webhook-test")
+    }
+    if (
+        not local
+        and (
+            endpoint.scheme != "https"
+            or not endpoint.hostname
+            or endpoint.username is not None
+            or endpoint.password is not None
+        )
+        or len(secret) < 32
+    ):
         raise ValueError("Invalid webhook settings")
     payload = json.loads(row.payload)
-    if not isinstance(payload, dict) or not isinstance(payload.get("record"), str):
+    if (
+        not isinstance(payload, dict)
+        or not isinstance(payload.get("record"), str)
+        or not payload["record"]
+    ):
         raise ValueError("Missing event reference")
     response = httpx.post(
         url,
@@ -71,8 +102,26 @@ def send(row):
         headers={"X-MediSync-Secret": secret, "Idempotency-Key": row.id},
         timeout=min(30, max(1, int(env("N8N_TIMEOUT", "8")))),
         follow_redirects=False,
+        trust_env=False,
     )
     response.raise_for_status()
+    result = {}
+    if response.content:
+        try:
+            result = response.json()
+        except ValueError:
+            result = {}
+        if isinstance(result, dict) and result.get("status") in (
+            "preview",
+            "ignored",
+            "stale",
+        ):
+            return "Simulated"
+    if local and (
+        not isinstance(result, dict)
+        or result.get("status") not in ("sent", "duplicate")
+    ):
+        raise ValueError("Missing MediSync acknowledgement")
     return "Delivered"
 
 
@@ -114,7 +163,7 @@ def tick():
     with db.engine.begin() as c:
         for h in c.scalars(s.select(T["hospitals"].c.id)).all():
 
-            def due(name, id):
+            def due(name, id, h=h):
                 emit(c, h, name, id, id + str(day))
 
             a, m = T["appointments"].c, T["medicines"].c
@@ -146,7 +195,7 @@ def tick():
 
 
 @router.get("/workflows")
-def workflows(u=Depends(admin)):
+def workflows(u=require_admin):
     with db.engine.connect() as c:
         counts = dict(
             c.execute(
@@ -183,7 +232,7 @@ def workflows(u=Depends(admin)):
 
 
 @router.get("/executions")
-def executions(u=Depends(admin)):
+def executions(u=require_admin):
     with db.engine.connect() as c:
         return (
             c.execute(
@@ -206,14 +255,14 @@ def executions(u=Depends(admin)):
 
 
 @router.post("/test")
-def test(u=Depends(admin)):
+def test(u=require_admin):
     with db.engine.begin() as c:
         eid = emit(c, u.hospital, "connection.test", secrets.token_hex(8))
     return {"result": process(eid)}
 
 
 @router.post("/events/{id}/retry")
-def retry(id: str, u=Depends(admin)):
+def retry(id: str, u=require_admin):
     with db.engine.begin() as c:
         check(
             c.execute(

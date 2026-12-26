@@ -141,6 +141,10 @@ def generate(c, h, spec):
 
 
 def daily(c, h, day):
+    # Serialize the check and report creation even if two worker ticks overlap.
+    if c.dialect.name == "postgresql":
+        hospitals = T["hospitals"].c
+        c.execute(s.select(hospitals.id).where(hospitals.id == h).with_for_update())
     if c.scalar(
         D.select().where(D.c.hospital == h, D.c.dedup == "report.daily:" + day)
     ):

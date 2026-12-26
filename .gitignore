@@ -19,6 +19,7 @@ ml/artifacts/*.joblib
 !.env.production.example
 *.pem
 /prod-ca-2021.crt
+/n8n/Hospital Appointment.json
 *.key
 *.pfx
 *.p12

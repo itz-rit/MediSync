@@ -9,6 +9,7 @@ from .db import T, engine, env, insert, now, roles, s
 
 app = FastAPI()
 from .automation import router as automation_router, emit
+from .mail_bridge import router as mail_router
 from .predictions import router as ml_router
 from . import system, analytics, assistant, reports
 
@@ -16,6 +17,7 @@ for module in (system, analytics, assistant, reports):
     app.include_router(module.router)
 app.include_router(ml_router)
 app.include_router(automation_router)
+app.include_router(mail_router)
 app.include_router(router)
 
 
