@@ -49,7 +49,8 @@ Verify unauthenticated workspace requests return 401, a patient cannot access /s
 
 ## Release gates
 
-- Review the direct browser grants on alembic_version and the upstream pooler session reporting SSL off. See [security findings](STAGING_VALIDATION.md). Obtain the project CA from Database Settings before testing direct verify-full. Require approval for connection changes.
+- Staging browser grants on public.alembic_version were revoked and [verified](STAGING_VALIDATION.md#migration-metadata-permissions-verified-on-26-december-2026). After restoring or recreating the table, recheck effective browser privileges, PUBLIC and inherited grants, and run `python -m alembic current --check-heads` with the migration role.
+- Review the upstream pooler session reporting SSL off. Obtain the project CA from Database Settings before testing direct verify-full. Require approval for connection changes.
 - Keep both provider flags false. Never run the synthetic importer again against this database. The [deployment procedure](DEPLOYMENT_GUIDE.md) covers the two hosted origins, validation and cost assumptions.
 
 ## 2 · Gemini

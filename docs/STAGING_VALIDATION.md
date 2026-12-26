@@ -22,9 +22,24 @@ The worker stayed off. Thirteen pending outbox events have distinct deduplicatio
 
 - Email authentication was enabled and signup disabled. All seven roles opened their mapped workspace. Only Super Administrator could read the system endpoint. A real signed token tested with a verification clock past expiry returned 401. Logout invalidated the refresh token. FastAPI now checks the signed session and user against [Supabase sessions](https://supabase.com/docs/guides/auth/sessions) to reject signed-out JWTs immediately.
 - The browser roles had no effective read or write privileges on the 52 application tables or 12 views. Application tables and storage.objects had RLS enabled. No storage object policies were present. The privileged backend checks document permissions.
-- The extra public.alembic_version table had direct grants to anon and authenticated, including writes and truncate. Obtain approval to revoke these roles' privileges on this table, then check effective privileges and confirm the migration owner still sees revision 005.
+- The migration metadata grants were removed and verified. See the verification record below.
 - The application negotiated TLS to the session pooler. PostgreSQL reported a non-loopback client with SSL off on that session. The [localhost exception](https://supabase.com/kb/troubleshooting/non-tls-ipv6-connections-active-while-ssl-enforcement-is-enabled-c0ee80) does not explain this result. Ask Supabase to confirm upstream transport protection. No conclusion about other network encryption follows from pg_stat_ssl alone.
 - The [direct IPv6 endpoint](https://supabase.com/docs/guides/database/connecting-to-postgres) accepted TCP and offered TLS. The local trust store rejected the chain. Download the project CA from Database Settings under SSL Configuration and follow [verify-full guidance](https://supabase.com/docs/guides/platform/ssl-enforcement). After approval, test the direct hostname on port 5432 with the project CA, hostname verification and read-only SQL from the target network. Confirm pg_stat_ssl before considering a switch. No connection settings changed.
 - Local preflight accepted only the configured origin in the tested pair. Hosted HTTPS, CORS, Auth Site URL and redirect settings still require validation on approved hosts.
 
 This rehearsal covers synthetic data only. It provides no clinical certification or authorization for real patient data.
+
+## Migration metadata permissions verified on 26 December 2026
+
+The approved staging change ran in a transaction scoped to the Alembic version table.
+
+```sql
+REVOKE ALL PRIVILEGES ON TABLE public.alembic_version
+FROM anon, authenticated RESTRICT;
+```
+
+Each browser role previously held SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER and MAINTAIN. Both roles now have zero effective privileges on the table. Neither role had other role memberships. There were no PUBLIC grants or column-level grants. The database and table owners and all other table grants were unchanged.
+
+After commit, a new connection checked each role using SET LOCAL ROLE in a read-only transaction. SELECT and plain EXPLAIN for INSERT, UPDATE and DELETE all failed with SQLSTATE 42501. The TRUNCATE privilege check returned false for both roles. No destructive statement was executed.
+
+Alembic current with check_heads enabled returned 005 (head) before and after the change. The migration role retained ownership access, schema CREATE and metadata SELECT, INSERT, UPDATE and DELETE. No migration ran. No version rows, hospital records or authentication accounts were changed.
