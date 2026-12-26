@@ -43,7 +43,23 @@ The included snapshot has 1,000 patients, 30 doctors, 10 departments, 5,060 appo
 
 The application uses Pandas, NumPy, scikit-learn and joblib. Original validation chose linear regression for waiting time (9.23 minutes MAE) and a forest for no-show classification (0.510 ROC-AUC). A separate time-ordered review with validation and test gaps found 9.15 minutes MAE, 0.443 no-show ROC-AUC, 2.73 and 4.79 units of demand error, and 0.85 and 2.46 beds of direct occupancy error at seven and thirty days. Review candidates differ from deployed models. The no-show result is below chance. These estimates must not drive clinical decisions.
 
-The release check passed 46 pytest cases, TypeScript, ESLint, local and hosted-mode builds and Edge workflows. A disposable PostgreSQL cluster applied migrations through 005. Hosted Supabase, n8n delivery, Gemini responses and public deployment remain unverified. No independent audit or clinical validation is claimed.
+The dedicated Supabase staging database reached Alembic 005 with 18,097 synthetic rows and seven verified Auth mappings. Public deployment, n8n delivery and Gemini responses remain unverified. No independent audit or clinical validation is claimed.
+
+### Local Supabase staging
+
+Use only the dedicated synthetic project. Keep both ignored production environment files local. Set the frontend API base to `http://localhost:8000/api/v1` and `VITE_DEMO_MODE=false`. From separate terminals at the repository root run the following commands, one pair per terminal.
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe run_staging.py
+```
+
+```powershell
+cd frontend
+node --env-file=.env.production node_modules/vite/bin/vite.js --host localhost --strictPort
+```
+
+Open http://localhost:5173 and use a staging email account. Writes persist in Supabase. The API launcher forces staging, disables Gemini and n8n, and runs without migrations or imports. Keep the worker stopped. Use the [deployment checklist](docs/PORTFOLIO_RELEASE.md) for hosted origins and release checks.
 
 ## Reproduce the demo
 

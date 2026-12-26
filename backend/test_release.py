@@ -19,6 +19,7 @@ def system(fixture_setup):
     [
         ("DEMO_MODE", "true"),
         ("FRONTEND_URL", "https://*"),
+        ("FRONTEND_URL", "http://localhost:5173"),
         ("DATABASE_URL", "postgresql://localhost/test"),
         ("SUPABASE_JWKS_URL", "https://wrong.invalid/jwks"),
     ],
@@ -40,10 +41,29 @@ def test_reject_config(field, value):
     assert result.returncode and b"RuntimeError" in result.stderr
 
 
+@pytest.mark.parametrize("origin,valid", [
+    ("http://localhost:5173", True),
+    ("http://127.0.0.1:5173", True),
+    ("http://localhost.example:5173", False),
+    ("http://localhost:5174", False),
+])
+def test_staging_origin(origin, valid):
+    env = dict(os.environ, APP_ENV="staging", DEMO_MODE="false",
+               FRONTEND_URL=origin, DATABASE_URL="postgresql://localhost/test?sslmode=require",
+               SUPABASE_URL="https://project.invalid",
+               SUPABASE_JWKS_URL="https://project.invalid/auth/v1/.well-known/jwks.json")
+    result = subprocess.run([sys.executable, "-c", "import app.db"], env=env, capture_output=True)
+    assert (result.returncode == 0) == valid
+
+
 @pytest.mark.parametrize(
     "variant",
     [
         "valid",
+        "staging_skew",
+        "staging_future",
+        "staging_expired",
+        "production_future",
         "expired",
         "wrong_issuer",
         "wrong_audience",
@@ -78,6 +98,10 @@ def test_supabase_jwt(system, monkeypatch, variant):
     )
     claims.update(
         {
+            "staging_skew": {"iat": int(time.time()) + 2},
+            "staging_future": {"iat": int(time.time()) + 30},
+            "staging_expired": {"exp": int(time.time()) - 1},
+            "production_future": {"iat": int(time.time()) + 30},
             "expired": {"exp": 1},
             "wrong_issuer": {"iss": "test"},
             "wrong_audience": {"aud": "test"},
@@ -85,6 +109,7 @@ def test_supabase_jwt(system, monkeypatch, variant):
             "anonymous": {"is_anonymous": True},
         }.get(variant, {})
     )
+    monkeypatch.setenv("APP_ENV", "staging" if variant.startswith("staging") else "production")
     token = jwt.encode(
         claims,
         key if variant != "tampered" else ec.generate_private_key(ec.SECP256R1()),
@@ -92,7 +117,7 @@ def test_supabase_jwt(system, monkeypatch, variant):
     )
     client.headers["Authorization"] = "Bearer " + token
     result = client.get("workspace")
-    assert result.status_code == ({"valid": 200, "unknown": 403}.get(variant, 401))
+    assert result.status_code == ({"valid": 200, "staging_skew": 200, "unknown": 403}.get(variant, 401))
     if variant == "valid":
         assert [r["id"] for r in result.json()["data"]["patients"]] == [x["p"]]
         assert client.get("system").status_code == 403

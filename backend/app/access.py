@@ -1,6 +1,7 @@
 from .db import T, engine, demo, env, roles, s
 from fastapi import Request, HTTPException
 import jwt
+import time
 from functools import lru_cache
 
 
@@ -36,14 +37,24 @@ def auth(request: Request):
                 401,
             )
             key = signing_keys(env("SUPABASE_JWKS_URL")).get_signing_key_from_jwt(token)
+            staging = env("APP_ENV") == "staging"
             claims = jwt.decode(
                 token,
                 key.key,
                 algorithms=["RS256", "ES256"],
                 audience="authenticated",
                 issuer=env("SUPABASE_URL") + "/auth/v1",
-                options={"require": ["exp", "sub", "iat", "role"]},
+                options={
+                    "require": ["exp", "sub", "iat", "role"],
+                    "verify_iat": not staging,
+                },
             )
+            # Local clock skew applies only to issuance. Keep exp and nbf strict.
+            if staging:
+                check(
+                    type(claims["iat"]) is int and claims["iat"] <= time.time() + 5,
+                    "Invalid issue time", 401,
+                )
             check(
                 claims["role"] == "authenticated"
                 and not claims.get("is_anonymous", False),

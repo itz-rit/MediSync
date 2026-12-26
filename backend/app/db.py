@@ -36,13 +36,17 @@ if not demo:
         != env("SUPABASE_URL") + "/auth/v1/.well-known/jwks.json"
     ):
         raise RuntimeError("JWKS must match the configured Supabase project")
-    if env("APP_ENV") == "production" and s.engine.make_url(url).query.get(
+    if env("APP_ENV") in ("production", "staging") and s.engine.make_url(url).query.get(
         "sslmode"
     ) not in ("require", "verify-ca", "verify-full"):
-        raise RuntimeError("Production PostgreSQL requires TLS")
+        raise RuntimeError("Hosted PostgreSQL requires TLS")
+    local_staging = env("APP_ENV") == "staging" and env("FRONTEND_URL") in (
+        "http://localhost:5173", "http://127.0.0.1:5173"
+    )
     if not all(
         env(k, "").startswith("https://")
         for k in ["FRONTEND_URL", "SUPABASE_URL", "SUPABASE_JWKS_URL"]
+        if k != "FRONTEND_URL" or not local_staging
     ):
         raise RuntimeError("Require HTTPS origins")
     if url.startswith("postgresql://"):

@@ -31,7 +31,8 @@ try {
     for (const k of pages.split(" ")) {
       await p.locator('nav a[href="#' + k + '"]').click();
       await p.locator('nav a[href="#' + k + '"][aria-current]').waitFor();
-      if (k === "schedule") await p.locator("tbody tr").first().waitFor();
+      if (k === "schedule")
+        await p.locator("tbody tr").or(p.getByText("No matching appointments", { exact: true })).first().waitFor();
       else if (k === "beds") await p.locator(".grid button").first().click();
       else if (await p.locator("tbody tr").count()) {
         await p.locator("tbody tr button").first().click();

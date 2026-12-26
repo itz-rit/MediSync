@@ -2,6 +2,15 @@
 
 This is a staging plan. No public services have been deployed. Keep the workspace on loopback until the project owner approves a hosted release. Use only synthetic data and separate staging credentials. Never paste keys in tickets, source files or frontend settings.
 
+## Staging handoff
+
+The approved synthetic import is complete. Do not repeat it. Revision 005 has 52 application tables, 12 views, 99 validated foreign keys and 18,097 records. The extra public table tracks Alembic. All seven profiles match confirmed Auth identities. Local credentials and sessions stayed out of PostgreSQL.
+
+- Follow the [loopback instructions](../README.md#local-supabase-staging). Staging allows five seconds of clock skew on token issuance only.
+- Run `python provision_supabase_users.py` from backend for a read-only inventory. Keep `.env.supabase-credentials` and `.env.role-map` private and off both hosting platforms.
+- Verify Super Administrator password login separately. Review the pooler connection before release. The client negotiated TLS but the upstream session reported SSL off in pg_stat_ssl.
+- Consultations and prescriptions are empty in this snapshot. Exercise clinical writes in the isolated fixture. A private synthetic PDF remains under documents/staging-check/ for access checks.
+
 ## 1 · Supabase
 
 1. Open the approved staging project in the [Supabase dashboard](https://supabase.com/dashboard). Choose **Connect → Session pooler** for a backend with IPv4 connectivity or use Direct connection with IPv6. Copy the URI, URL-encode the database password in its placeholder and append ?sslmode=require (or use verified TLS with an appropriate CA). If the password is lost, use the project's **Database → Settings** reset control only after coordinating with existing users. Save as DATABASE_URL. The application selects psycopg. Avoid transaction pooling for this rehearsal.
@@ -52,6 +61,27 @@ Route appointment.confirmed, appointment.cancelled and appointment.reminder to t
 
 ## 4 · Hosting after approval
 
+Replace bracketed values only in the hosting dashboards. Leave optional webhook settings and provider keys unset.
+
+| Service | Variable | Value |
+| --- | --- | --- |
+| Render | PYTHON_VERSION | 3.12.13 |
+| Render | APP_ENV | production |
+| Render | DEMO_MODE | false |
+| Render | FRONTEND_URL | `https://<approved-vercel-host>` |
+| Render | DATABASE_URL | Approved PostgreSQL session URI with TLS from the backend secret store |
+| Render | SUPABASE_URL | `https://<project-ref>.supabase.co` |
+| Render | SUPABASE_JWKS_URL | `https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json` |
+| Render | SUPABASE_SERVICE_ROLE_KEY | Backend secret from the approved project |
+| Render | GEMINI_ENABLED | false |
+| Render | N8N_ENABLED | false |
+| Vercel | VITE_DEMO_MODE | false |
+| Vercel | VITE_API_BASE_URL | `https://<approved-render-host>/api/v1` |
+| Vercel | VITE_SUPABASE_URL | Same project origin as Render |
+| Vercel | VITE_SUPABASE_ANON_KEY | Public publishable key from that project |
+
+The Render start command runs Alembic. Confirm the target and approve pending migrations before rollout. Keep staging credentials separate from production.
+
 - In Render use **New → Blueprint** to review render.yaml or **New → Web Service** with root backend. Set Python 3.12.13, build with pip install -r requirements-production.txt and start with python -m alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log. Health path is /api/v1/health. Set backend/.env.production.example values under Environment. Use APP_ENV=production, DEMO_MODE=false, DATABASE_URL with TLS, FRONTEND_URL as a single HTTPS origin with no trailing slash, and the four Supabase variables. Do not upload a SQLite database. Confirm the health endpoint before publishing the UI.
 - Scheduled work requires exactly one long-running separate worker with the same server settings and command python worker.py. It is deliberately absent from the web blueprint. Do not create a billable worker without approval. The worker and API must agree on enable flags.
 - In Vercel use **Add New → Project**, select the approved repository and set Root Directory to frontend. In **Settings → Environment Variables** use frontend/.env.production.example as the allowlist. Set VITE_API_BASE_URL to the Render HTTPS origin followed by /api/v1, VITE_DEMO_MODE=false and the two public Supabase values. The build guard validates these before Vite bundles code. Keep the install command npm ci --legacy-peer-deps. Verify direct SPA navigation and sign-out. Set the final Vercel origin in Render CORS and Supabase Site URL before testing. Redeploy only after approval.
@@ -64,4 +94,4 @@ Suggested About description
 
 > Hospital operations portfolio built with React and FastAPI. Seven roles, transactional scheduling and billing, synthetic ML evaluation, n8n outbox, PostgreSQL staging and Power BI exports.
 
-Suggested topics include fastapi, react, typescript, postgresql, healthcare-analytics, scikit-learn, power-bi and n8n. Before any push, inspect staged files, remove environment files, private downloads and snapshots, and rerun the secret scan. No Git repository or remote was configured in this workspace. No publication is implied.
+Suggested topics include fastapi, react, typescript, postgresql, healthcare-analytics, scikit-learn, power-bi and n8n. Before any push, inspect staged files, remove environment files, private downloads and snapshots, and rerun the secret scan. Local commits do not authorize publication.

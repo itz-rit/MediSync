@@ -37,7 +37,10 @@ export async function api(path: string, body?: object, binary = false) {
   if (
     local
       ? !["localhost", "127.0.0.1"].includes(new URL(base).hostname)
-      : new URL(base).protocol !== "https:"
+      : new URL(base).protocol !== "https:" &&
+        !(import.meta.env.DEV &&
+          ["localhost", "127.0.0.1"].includes(location.hostname) &&
+          ["http://localhost:8000/api/v1", "http://127.0.0.1:8000/api/v1"].includes(base))
   )
     throw Error("Invalid API origin for the selected environment.");
   if (!local && path === "/login") return signIn(body || {});
