@@ -4,7 +4,7 @@ This is a staging plan. No public services have been deployed. Keep the workspac
 
 ## Staging handoff
 
-The approved synthetic import is complete. Do not repeat it. Revision 005 has 52 application tables, 12 views, 99 validated foreign keys and an initial 18,097 records. The extra public table tracks Alembic. All seven profiles match confirmed Auth identities. Local credentials and sessions stayed out of PostgreSQL.
+The approved synthetic import is complete. Do not repeat it. Revision 005 has 52 application tables, 10 public application views, 99 validated foreign keys and an initial 18,097 records. The extra public table tracks Alembic. All seven profiles match confirmed Auth identities. Local credentials and sessions stayed out of PostgreSQL.
 
 - Follow the [loopback instructions](../README.md#local-supabase-staging). Staging allows five seconds of clock skew on token issuance only.
 - Run `python provision_supabase_users.py` from backend for a read-only inventory. Keep `.env.supabase-credentials` and `.env.role-map` private and off both hosting platforms.
@@ -13,7 +13,7 @@ The approved synthetic import is complete. Do not repeat it. Revision 005 has 52
 
 ## 1 · Supabase
 
-1. Open the approved staging project in the [Supabase dashboard](https://supabase.com/dashboard). Choose **Connect → Session pooler** for a backend with IPv4 connectivity or use Direct connection with IPv6. Copy the URI, URL-encode the database password in its placeholder and append ?sslmode=require (or use verified TLS with an appropriate CA). If the password is lost, use the project's **Database → Settings** reset control only after coordinating with existing users. Save as DATABASE_URL. The application selects psycopg. Avoid transaction pooling for this rehearsal.
+1. In the approved staging project, use the [verified connection procedure](DEPLOYMENT_GUIDE.md#verified-database-transport). The direct and session pooler endpoints use different usernames. Use verify-full with the dashboard CA. Keep the database URL backend-only and obtain approval before changing it.
 2. In **Connect** copy Project URL without the trailing slash as SUPABASE_URL and VITE_SUPABASE_URL. Set SUPABASE_JWKS_URL to that origin followed by /auth/v1/.well-known/jwks.json. In **Project Settings → JWT Keys** confirm that the active signing key is asymmetric ES256 or RS256. Do not change a shared project's signing keys for a demo.
 3. In **Project Settings → API Keys** copy the publishable key to VITE_SUPABASE_ANON_KEY. Create a backend-only secret key and put it in SUPABASE_SERVICE_ROLE_KEY. The adapter also accepts a legacy service_role key. Never give the service credential to the browser. See [key types](https://supabase.com/docs/guides/getting-started/api-keys) and [database connections](https://supabase.com/docs/guides/database/connecting-to-postgres).
 4. Go to **Authentication → Providers → Email** and enable email/password. Disable open registration for the demo. Under **Authentication → URL Configuration** enter the exact authorized frontend URL as Site URL. Allow only explicitly approved redirect URLs. This client uses password login, so there is no OAuth callback route. Email confirmation and recovery must be tested separately if enabled.
@@ -50,7 +50,7 @@ Verify unauthenticated workspace requests return 401, a patient cannot access /s
 ## Release gates
 
 - Staging browser grants on public.alembic_version were revoked and [verified](STAGING_VALIDATION.md#migration-metadata-permissions-verified-on-26-december-2026). After restoring or recreating the table, recheck effective browser privileges, PUBLIC and inherited grants, and run `python -m alembic current --check-heads` with the migration role.
-- Review the upstream pooler session reporting SSL off. Obtain the project CA from Database Settings before testing direct verify-full. Require approval for connection changes.
+- Review the upstream pooler session reporting SSL off. Direct verify-full passed locally. Repeat from the target runtime with the approved CA. Require approval for connection changes.
 - Keep both provider flags false. Never run the synthetic importer again against this database. The [deployment procedure](DEPLOYMENT_GUIDE.md) covers the two hosted origins, validation and cost assumptions.
 
 ## 2 · Gemini
@@ -77,7 +77,7 @@ Replace bracketed values only in the hosting dashboards. Leave optional webhook 
 | Render | APP_ENV | production |
 | Render | DEMO_MODE | false |
 | Render | FRONTEND_URL | `https://<approved-vercel-host>` |
-| Render | DATABASE_URL | Approved PostgreSQL session URI with TLS from the backend secret store |
+| Render | DATABASE_URL | Approved PostgreSQL URI with verify-full and Render CA file path |
 | Render | SUPABASE_URL | `https://<project-ref>.supabase.co` |
 | Render | SUPABASE_JWKS_URL | `https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json` |
 | Render | SUPABASE_SERVICE_ROLE_KEY | Backend secret from the approved project |

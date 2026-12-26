@@ -4,6 +4,15 @@ Start with [current credential and migration instructions](PORTFOLIO_RELEASE.md)
 
 No resources were created. Obtain approval before provisioning, public exposure, billable work or outbound notifications. The local starter requires neither cloud credentials nor a remote database.
 
+## Verified database transport
+
+Use the approved project's Connect panel for the endpoint and username. Preserve the database and encoded password. Require approval before saving a new DATABASE_URL. Use a DNS hostname for certificate verification and never substitute a raw address.
+
+- Local IPv6 staging should use the direct hostname `db.<project-ref>.supabase.co`, port 5432 and the direct database user. Set `sslmode=verify-full` and `sslrootcert` to the URL-encoded absolute path of the project-root `prod-ca-2021.crt`. Keep the environment file private.
+- [Render networking](https://render.com/articles/how-to-connect-a-render-service-to-supabase-postgres) requires IPv4 for this deployment. Prefer direct verified TLS if the project already has IPv4. Otherwise use the dashboard's shared session pooler hostname, project-qualified username and port 5432 only after reviewing the [upstream TLS finding](SECURITY_AND_PRIVACY.md#postgresql-transport-verification). No paid IPv4 add-on is authorized.
+- Upload the PEM as a [Render secret file](https://render.com/docs/configure-environment-variables) named `prod-ca-2021.crt`. Set the backend URI query to `sslmode=verify-full&sslrootcert=/etc/secrets/prod-ca-2021.crt`. Never put the connection URI in Vercel.
+- From the intended runtime, verify the client TLS state, run `SELECT ssl, version, cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid()` on the same connection and run `python -m alembic current --check-heads`. Expect revision 005. Do not downgrade verification if the CA or hostname check fails.
+
 ## Deploy only after authorization
 
 1. Resolve the [security findings](STAGING_VALIDATION.md), review the pending events and obtain release approval. Keep the existing staging project on revision 005. Never run the importer against it again. Confirm backups and the exact target before allowing any migration. For a separate target, request separate provisioning and migration approval.
