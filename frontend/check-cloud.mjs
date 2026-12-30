@@ -16,13 +16,34 @@ for (const k of portfolio
   )
     throw Error("Invalid " + k);
 }
+// https://vercel.com/docs/environment-variables/framework-environment-variables
+// Keep this list exact so a custom VITE_VERCEL_* name cannot bypass the guard.
+const vercelMetadata = new Set([
+  "VITE_VERCEL_ENV",
+  "VITE_VERCEL_TARGET_ENV",
+  "VITE_VERCEL_URL",
+  "VITE_VERCEL_BRANCH_URL",
+  "VITE_VERCEL_PROJECT_PRODUCTION_URL",
+  "VITE_VERCEL_HASH_SALT",
+  "VITE_VERCEL_GIT_PROVIDER",
+  "VITE_VERCEL_GIT_REPO_SLUG",
+  "VITE_VERCEL_GIT_REPO_OWNER",
+  "VITE_VERCEL_GIT_REPO_ID",
+  "VITE_VERCEL_GIT_COMMIT_REF",
+  "VITE_VERCEL_GIT_COMMIT_SHA",
+  "VITE_VERCEL_GIT_COMMIT_MESSAGE",
+  "VITE_VERCEL_GIT_COMMIT_AUTHOR_LOGIN",
+  "VITE_VERCEL_GIT_COMMIT_AUTHOR_NAME",
+  "VITE_VERCEL_GIT_PULL_REQUEST_ID",
+]);
 for (const k of Object.keys(env)) {
   if (
     portfolio &&
     k.startsWith("VITE_") &&
+    !vercelMetadata.has(k) &&
     !["VITE_PORTFOLIO", "VITE_DEMO_MODE", "VITE_API_BASE_URL"].includes(k)
   )
-    throw Error("Only the three public portfolio settings are allowed");
+    throw Error("Unexpected portfolio environment variable: " + k);
   if (
     k.startsWith("VITE_") &&
     /SECRET|SERVICE_ROLE|DATABASE_URL|GEMINI|N8N|PRIVATE/.test(k)

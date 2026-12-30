@@ -23,8 +23,34 @@ for (const [name, api, accepted] of [
   });
 }
 
+const vercelMetadata = {
+  VITE_VERCEL_ENV: "production",
+  VITE_VERCEL_TARGET_ENV: "production",
+  VITE_VERCEL_URL: "demo.vercel.app",
+  VITE_VERCEL_BRANCH_URL: "demo-main.vercel.app",
+  VITE_VERCEL_PROJECT_PRODUCTION_URL: "demo.vercel.app",
+  VITE_VERCEL_HASH_SALT: "fixture",
+  VITE_VERCEL_GIT_PROVIDER: "github",
+  VITE_VERCEL_GIT_REPO_SLUG: "MediSync",
+  VITE_VERCEL_GIT_REPO_OWNER: "sample",
+  VITE_VERCEL_GIT_REPO_ID: "123",
+  VITE_VERCEL_GIT_COMMIT_REF: "main",
+  VITE_VERCEL_GIT_COMMIT_SHA: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  VITE_VERCEL_GIT_COMMIT_MESSAGE: "Test build",
+  VITE_VERCEL_GIT_COMMIT_AUTHOR_LOGIN: "sample",
+  VITE_VERCEL_GIT_COMMIT_AUTHOR_NAME: "Sample",
+  VITE_VERCEL_GIT_PULL_REQUEST_ID: "",
+};
+
 for (const [name, overrides, expected] of [
   ["portfolio without cloud auth", {}, 0],
+  ["Vercel framework metadata", vercelMetadata, 0],
+  ["unexpected app setting", { VITE_DEBUG: "true" }, 1],
+  ["unlisted Vercel name", { VITE_VERCEL_CUSTOM: "fixture" }, 1],
+  ["Vercel-prefixed token", { VITE_VERCEL_TOKEN: "fixture" }, 1],
+  ["database credentials", { VITE_DATABASE_URL: "fixture" }, 1],
+  ["privileged key", { VITE_SUPABASE_SERVICE_ROLE_KEY: "fixture" }, 1],
+  ["API secret", { VITE_API_SECRET: "fixture" }, 1],
   ["mixed mode", { VITE_DEMO_MODE: "false" }, 1],
   ["private variables", { VITE_GEMINI_API_KEY: "fixture" }, 1],
   ["non-HTTPS demo", { VITE_API_BASE_URL: "http://example.invalid/api/v1" }, 1],
