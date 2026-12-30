@@ -42,9 +42,19 @@ const vercelMetadata = {
   VITE_VERCEL_GIT_PULL_REQUEST_ID: "",
 };
 
+const observability = {
+  VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG: JSON.stringify({
+    speedInsights: { scriptSrc: "/demo/script.js", endpoint: "/demo/vitals" },
+  }),
+};
+
 for (const [name, overrides, expected] of [
   ["portfolio without cloud auth", {}, 0],
   ["Vercel framework metadata", vercelMetadata, 0],
+  ["VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG", observability, 0],
+  ["Vercel metadata with client config", { ...vercelMetadata, ...observability }, 0],
+  ["unknown observability option", { VITE_VERCEL_OBSERVABILITY_CUSTOM: "fixture" }, 1],
+  ["client config with secret", { ...observability, VITE_API_SECRET: "fixture" }, 1],
   ["unexpected app setting", { VITE_DEBUG: "true" }, 1],
   ["unlisted Vercel name", { VITE_VERCEL_CUSTOM: "fixture" }, 1],
   ["Vercel-prefixed token", { VITE_VERCEL_TOKEN: "fixture" }, 1],

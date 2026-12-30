@@ -35,6 +35,9 @@ const vercelMetadata = new Set([
   "VITE_VERCEL_GIT_COMMIT_AUTHOR_LOGIN",
   "VITE_VERCEL_GIT_COMMIT_AUTHOR_NAME",
   "VITE_VERCEL_GIT_PULL_REQUEST_ID",
+  // Public build-time client options documented separately from framework metadata.
+  // https://vercel.com/docs/speed-insights/package#dynamic-configuration
+  "VITE_VERCEL_OBSERVABILITY_CLIENT_CONFIG",
 ]);
 for (const k of Object.keys(env)) {
   if (
