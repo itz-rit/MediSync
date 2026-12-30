@@ -1,5 +1,5 @@
 import { sections, Advanced, Estimate } from "./advanced";
-import { local } from "./cloud";
+import { local, portfolio } from "./cloud";
 import { Tools, Quick } from "./tools";
 import { useState, useEffect } from "react";
 import { Activity, LogOut, ArrowUpRight } from "lucide-react";
@@ -19,7 +19,12 @@ const label = (v: string) =>
     .replaceAll("_", " ")
     .replace(/([A-Z])/g, " $1")
     .replace(/^./, (l) => l.toUpperCase());
-const money = (v: number) => "₹" + (v / 100).toFixed(2);
+const money = (v: number) =>
+  "₹" +
+  (v / 100).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 const tabs: Row = {
   patients: "Patients",
   doctors: "Doctors",
@@ -135,6 +140,88 @@ export function Portal() {
       clearInterval(timer);
     };
   }, [page]);
+  if (portfolio && !sessionStorage.token)
+    return (
+      <div className="login showcase">
+        <section>
+          <strong>
+            <Activity /> MediSync AI
+          </strong>
+          <h1>
+            One hospital.
+            <br />
+            Seven perspectives.
+          </h1>
+          <p>
+            Follow a visit from the reception desk to the pharmacy, or explore
+            hospital demand, revenue and bed occupancy.
+          </p>
+          <span>Meridian Hospital &nbsp; / &nbsp; Synthetic data</span>
+        </section>
+        <main>
+          <small>INTERACTIVE PORTFOLIO</small>
+          <h2>Try Live Demo</h2>
+          <p>
+            Choose a role to start a private 30-minute session. No registration
+            required.
+          </p>
+          <div className="role-list">
+            {[
+              [
+                "admin",
+                "Hospital Administrator",
+                "Analytics, AI insights and reports",
+              ],
+              ["super", "Super Administrator", "Access and activity"],
+              ["reception", "Receptionist", "Patients and appointments"],
+              ["doctor", "Doctor", "Queue and consultations"],
+              ["nurse", "Nurse", "Vitals and inpatient care"],
+              ["pharmacy", "Pharmacist", "Stock and dispensing"],
+              ["patient", "Patient", "Visits and invoices"],
+            ].map(([role, title, detail]) => (
+              <button
+                type="button"
+                key={role}
+                data-role={role}
+                disabled={busy}
+                onClick={async () => {
+                  lock(true);
+                  fail("");
+                  try {
+                    const entry = await api("/demo", { role });
+                    sessionStorage.token = entry.token;
+                    history.replaceState(null, "", location.pathname);
+                    route("overview");
+                    await refresh();
+                  } catch (e) {
+                    fail((e as Error).message);
+                  } finally {
+                    lock(false);
+                  }
+                }}
+              >
+                <span>
+                  {title}
+                  <small>{detail}</small>
+                </span>
+                <ArrowUpRight aria-hidden />
+              </button>
+            ))}
+          </div>
+          {busy && (
+            <p role="status">
+              Preparing your hospital. The free server may take a minute to wake
+              up.
+            </p>
+          )}
+          {error && <p role="alert">{error} Choose a role to retry.</p>}
+          <p className="privacy">
+            Use fictional details only. Payments and email are simulated. Switch
+            roles to reset.
+          </p>
+        </main>
+      </div>
+    );
   if (page === "display") return <Display />;
   if (!sessionStorage.token)
     return (
@@ -235,7 +322,7 @@ export function Portal() {
               {v}
             </a>
           ))}
-          {local && work.role !== "Patient" && (
+          {local && !portfolio && work.role !== "Patient" && (
             <a href="#display" target="_blank">
               Token display ↗
             </a>
@@ -247,7 +334,8 @@ export function Portal() {
         <header>
           <b>{work.role}</b>
           <small>
-            {local ? "Local demo" : "Hospital"} · {work.today}
+            {portfolio ? "Private demo" : local ? "Local demo" : "Hospital"} ·{" "}
+            {work.today}
           </small>
           <button onClick={refresh}>Refresh</button>
           <button
@@ -256,12 +344,12 @@ export function Portal() {
                 await api("/logout", {});
               } finally {
                 sessionStorage.clear();
-                location.replace(location.pathname);
+                history.replaceState(null, "", location.pathname);
                 location.reload();
               }
             }}
           >
-            <LogOut /> Sign out
+            <LogOut /> {portfolio ? "Switch role" : "Sign out"}
           </button>
         </header>
         {toast && (

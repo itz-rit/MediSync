@@ -21,7 +21,11 @@ def load(path):
     return joblib.load(path)
 
 
+demo_models = {}
+
 def bundle(h):
+    if db.portfolio:
+        return {}
     if not db.demo:
         return {}
     try:
@@ -122,13 +126,17 @@ def predict(c, u, id, kind):
             if kind == "waiting"
             else model.predict_proba(frame)[0, 1]
         )
+    if db.portfolio:
+        groups, average = demo_models[kind]
+        result = groups.get((d.department, dt.hour // 4), average)
+        data = {"version":"Demo grouped mean v1"}
     out = dict(
         appointment=id,
         department=d.department,
         timestamp=now(),
         version=data.get("version", "Deterministic fallback"),
         available=bool(data),
-        method=type(model).__name__ if model is not None else "Baseline",
+        method="Grouped mean" if db.portfolio else type(model).__name__ if model is not None else "Baseline",
     )
     if kind == "waiting":
         out["minutes"] = max(0, round(result))
@@ -168,7 +176,7 @@ def metrics(u=Depends(admin)):
         )
         return {
             **json.loads(raw or "{}"),
-            "available": bool(bundle(u.hospital)),
+            "available": bool(demo_models or bundle(u.hospital)),
             "history": [
                 json.loads(v)
                 for v in c.scalars(

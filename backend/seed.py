@@ -1,7 +1,7 @@
 from app.db import *
 import random
 from datetime import timedelta
-def seed(c):
+def seed(c, catalog=None):
  assert demo
  if c.scalar(s.select(T['hospitals'].c.id)):return
  r=random.Random(42)
@@ -11,7 +11,8 @@ def seed(c):
  def date(days):return (datetime.fromisoformat(now())-timedelta(days=days)).date().isoformat()
  def person(i):return 'Aarav Mira Ananya Arjun Kabir Ishaan Priya Tara Riya Neha Vikram Dev Nisha Aditya Asha'.split()[i%15]+' '+'Mehta Singh Joshi Sharma Nair Patel Bose Verma Iyer Das Rao Khan Gupta'.split()[(i//15)%13]
  deps=[add('departments',name=n) for n in 'Cardiology Neurology Orthopaedics Paediatrics Dermatology Oncology Ophthalmology General ENT Gynaecology'.split()]
- docs=[add('doctors',name='Dr. '+person(i+34),department=d,specialty='Consultant',fee=60000,opening=8,closing=20,weekdays='0123456') for i,d in enumerate(deps*3)]
+ catalog=catalog or {}
+ docs=[add('doctors',name='Dr. '+person(i+34),department=d,specialty='Consultant',fee=catalog.get(i%10,60000),opening=8,closing=20,weekdays='0123456') for i,d in enumerate(deps*3)]
  for i in range(50):add('staff',name=person(100+i),job=r.choice(['Nurse','Technician','Coordinator']),department=r.choice(deps))
  pts=[add('patients',name=person(i),dob=f'{r.randint(1945,2019)}-05-14',gender='Unspecified',phone=f'000000{i:04}',email=f'p{i}@example.invalid',blood='',emergency='',history='',allergies='',address='',archived=0,created=date(r.randint(366,720))+'T09:00:00') for i in range(1000)]
  for i,role in enumerate(roles):

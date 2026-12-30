@@ -1,3 +1,4 @@
+import { portfolio } from "./cloud";
 import { Reports } from "./reports";
 import { Chat } from "./chat";
 import { useEffect, useState } from "react";
@@ -283,7 +284,7 @@ export function Advanced({
             "intelligence",
           ].includes(page) && (
             <p>
-              Experimental estimates trained on synthetic data · Administrative
+              Experimental estimates based on synthetic data · Administrative
               planning only. Review all reminders and purchase decisions.
             </p>
           )}
@@ -335,11 +336,18 @@ export function Advanced({
                     rows={v.sample as Item[]}
                     keys={["actual", "predicted"]}
                   />
-                  <Grid
-                    rows={Object.entries(v.importance as Item).map(
-                      ([feature, weight]) => ({ feature, weight }),
-                    )}
-                  />
+                  {portfolio ? (
+                    <p>
+                      Groups use department and four-hour appointment windows.
+                      Scores use the newest 20% of eligible synthetic visits.
+                    </p>
+                  ) : (
+                    <Grid
+                      rows={Object.entries(v.importance as Item).map(
+                        ([feature, weight]) => ({ feature, weight }),
+                      )}
+                    />
+                  )}
                 </details>
               ))}
               <h2>Recent predictions</h2>
@@ -361,13 +369,30 @@ export function Advanced({
           )}
           {page === "automation" && (
             <>
+              {portfolio && (
+                <>
+                  <h2>n8n notification previews</h2>
+                  <p>
+                    Open a sample to inspect its fields. No email or webhook
+                    leaves this demo.
+                  </p>
+                  {rows("previews").map((r, i) => (
+                    <details key={i}>
+                      <summary>{text(r.event).replace(/[._]/g, " ")}</summary>
+                      {cards(r.fields as Item)}
+                    </details>
+                  ))}
+                </>
+              )}
               {cards(result.channels as Item)}
               {cards(result.events as Item)}
               <h2>Executions · {text(result.total)}</h2>
               {cards(result.executions as Item)}
               <p>Last execution {text(result.last)}</p>
               <button onClick={() => post("/automation/test")}>
-                Test notification connection
+                {portfolio
+                  ? "Simulate notification"
+                  : "Test notification connection"}
               </button>
               <Grid
                 rows={rows("logs")}

@@ -32,10 +32,16 @@ ADDRESS = re.compile(
 def authorize(request: Request):
     secret = env("N8N_CALLBACK_SECRET", "")
     provided = request.headers.get("X-MediSync-Callback", "")
+    local = request.client and request.client.host in {"127.0.0.1", "::1"}
+    cloud = (
+        env("N8N_CLOUD_CALLBACKS") == "true"
+        and request.url.scheme == "https"
+        and len(env("N8N_WEBHOOK_SECRET", "")) >= 32
+    )
     if (
         env("APP_ENV") != "staging"
-        or not request.client
-        or request.client.host not in {"127.0.0.1", "::1"}
+        or not (local or cloud)
+        or len(request.headers.getlist("X-MediSync-Callback")) != 1
         or len(secret) < 32
         or secret == env("N8N_WEBHOOK_SECRET")
         or not secrets.compare_digest(secret.encode(), provided.encode())
@@ -133,14 +139,22 @@ def details(c, event, record):
 
 def approved_address(event_id):
     try:
+        allowed = json.loads(env("N8N_TEST_RECIPIENTS", "[]"))
         approvals = json.loads(env("N8N_APPROVED_EVENTS", "{}"))
         address = approvals.get(event_id) if isinstance(approvals, dict) else None
     except ValueError:
         address = None
     if (
         not isinstance(address, str)
+        or not isinstance(allowed, list)
+        or address not in allowed
         or len(address) > 254
         or not ADDRESS.fullmatch(address)
+        or len(address.split("@")[0]) > 64
+        or any(
+            len(label) > 63 or label.startswith("-") or label.endswith("-")
+            for label in address.split("@")[1].split(".")
+        )
     ):
         raise HTTPException(403, "Event recipient has no approval")
     return address

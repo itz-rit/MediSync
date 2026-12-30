@@ -2,6 +2,8 @@
 
 Import [medisync-automation.json](../n8n/medisync-automation.json) as a **new, inactive workflow**. The original Hospital Appointment.json remains local and unchanged. It contains instance-specific values and is excluded from Git. The replacement keeps Gmail, removes the Google Sheets trigger and hardcoded assignment, and uses the current MediSync appointment and doctor records.
 
+For hosted n8n use the [Cloud setup](N8N_CLOUD.md). Both versions now require a separate JSON array of exact test addresses in N8N_TEST_RECIPIENTS for any send.
+
 ## Import without activating
 
 1. Start your existing local n8n and open [the editor](http://localhost:5678). Choose **Workflows > Create workflow**. In the editor's **...** menu select **Import from File** and choose `n8n/medisync-automation.json`. Use a new workflow to avoid replacing the original. Save without publishing. Leave the Google Sheets workflow separate and do not run both against the same bookings.
@@ -19,12 +21,14 @@ See [n8n workflow import](https://docs.n8n.io/workflows/export-import/), [Webhoo
 
 ## Local configuration
 
-Edit the existing entries in `backend/.env.production`, adding missing names once. Replace the two empty secret values locally. Do not change the database, Gemini or frontend settings.
+Edit the existing entries in `backend/.env.production`, adding missing names once. Preserve existing secrets. Generate values only for missing entries. Do not change the database, Gemini or frontend settings.
 
 ```dotenv
 N8N_ENABLED=false
 N8N_EMAIL_ENABLED=false
 N8N_APPROVED_EVENTS={}
+N8N_TEST_RECIPIENTS=[]
+N8N_CLOUD_CALLBACKS=false
 N8N_WEBHOOK_SECRET=
 N8N_CALLBACK_SECRET=
 N8N_APPOINTMENT_WEBHOOK_URL=http://localhost:5678/webhook/medisync/appointments
@@ -36,7 +40,7 @@ DAILY_REPORT_TIME=18:00
 
 These are the three persistent URL paths. They are inactive until publication is separately approved. For an authorized manual preview, select **Test URL** and **Listen for test event** on one trigger at a time. Use the URL shown there, replacing `/webhook/` with `/webhook-test/`. The test listener is temporary. Do not point a running worker at it.
 
-Both services must be on the same machine, with n8n and FastAPI bound to loopback. A separate container's 127.0.0.1 would point to itself. Plain HTTP is allowed only in staging for the exact local webhook paths on localhost or 127.0.0.1 port 5678. Production requests require HTTPS. The private callback is intentionally restricted to local staging.
+Both services must be on the same machine, with n8n and FastAPI bound to loopback. A separate container's 127.0.0.1 would point to itself. Plain HTTP is allowed only in staging for the exact local webhook paths on localhost or 127.0.0.1 port 5678. Production requests require HTTPS. The callback defaults to local staging. Remote staging requires explicit HTTPS opt-in.
 
 Run `.\.venv\Scripts\python.exe run_staging.py` from backend after changing the callback secret. This launcher reads the callback secret, preserves the Gemini setting and forces both delivery flags off. It does not launch the worker. An ordinary worker process reads process environment settings, not this file automatically. Keep it stopped.
 

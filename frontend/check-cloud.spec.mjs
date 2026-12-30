@@ -22,3 +22,22 @@ for (const [name, api, accepted] of [
     if (!accepted) expect(result.stderr.toString()).toContain("Invalid VITE_API_BASE_URL");
   });
 }
+
+for (const [name, overrides, expected] of [
+  ["portfolio without cloud auth", {}, 0],
+  ["mixed mode", { VITE_DEMO_MODE: "false" }, 1],
+  ["private variables", { VITE_GEMINI_API_KEY: "fixture" }, 1],
+  ["non-HTTPS demo", { VITE_API_BASE_URL: "http://example.invalid/api/v1" }, 1],
+]) {
+  test(name, () => {
+    const result = spawnSync(process.execPath, [guard], {
+      env: {
+        VITE_PORTFOLIO: "true",
+        VITE_DEMO_MODE: "true",
+        VITE_API_BASE_URL: "https://example.invalid/api/v1",
+        ...overrides,
+      },
+    });
+    expect(result.status).toBe(expected);
+  });
+}

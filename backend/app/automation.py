@@ -117,8 +117,9 @@ def send(row):
             "stale",
         ):
             return "Simulated"
-    if local and (
-        not isinstance(result, dict)
+    if (
+        response.status_code != 200
+        or not isinstance(result, dict)
         or result.get("status") not in ("sent", "duplicate")
     ):
         raise ValueError("Missing MediSync acknowledgement")
@@ -211,7 +212,12 @@ def workflows(u=require_admin):
                 .group_by(L.c.status)
             ).all()
         )
+        extra = {}
+        if db.portfolio:
+            from .portfolio import previews
+            extra["previews"] = previews(c, u.hospital)
         return {
+            **extra,
             "channels": {
                 g: (
                     "Live configured"

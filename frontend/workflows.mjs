@@ -11,7 +11,10 @@ await p.route("**/api/v1/**", async (route) => {
     response: await route.fetch({ url: fixture + url.pathname + url.search }),
   });
 });
-p.on("pageerror", console.error);
+p.on("pageerror", (error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
 const click = (name) =>
   p.getByRole("button", { name, exact: true }).first().click();
 const tab = async (key) => {
@@ -19,7 +22,7 @@ const tab = async (key) => {
   await p.locator('nav a[aria-current][href="#' + key + '"]').waitFor();
 };
 async function login(login) {
-  await p.goto("http://localhost:5173");
+  await p.goto(process.env.FIXTURE_UI || "http://localhost:5173");
   if (await p.evaluate(() => Boolean(sessionStorage.token)))
     await click("Sign out");
   await p.fill("[name=login]", login);

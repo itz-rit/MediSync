@@ -89,3 +89,17 @@ for(const [label,event,fields] of [
     assert.equal(render(live,{...claimed,event:'unknown'}).send,false);
   });
 }
+
+test('Cloud export differs only in name, instructions and HTTPS callback origin',()=>{
+  const cloud=JSON.parse(readFileSync(new URL('./medisync-cloud.json',import.meta.url)));
+  assert.equal(cloud.nodes.length,20);
+  cloud.name=wf.name;
+  for(const n of cloud.nodes){
+    if(n.name==='Setup')n.parameters.content=nodes.get(n.name).parameters.content;
+    if(n.type.endsWith('.httpRequest')){
+      assert.equal(new URL(n.parameters.url).origin,'https://staging.example.invalid');
+      n.parameters.url=n.parameters.url.replace('https://staging.example.invalid','http://127.0.0.1:8000');
+    }
+  }
+  assert.deepEqual(cloud,wf);
+});

@@ -7,7 +7,14 @@ from .sessions import router
 from .access import auth, check, get, query, slots
 from .db import T, engine, env, insert, now, roles, s
 
+from . import db
+
 app = FastAPI()
+if db.portfolio:
+    from . import portfolio
+
+    portfolio.install(app)
+    engine = db.engine
 from .automation import router as automation_router, emit
 from .mail_bridge import router as mail_router
 from .predictions import router as ml_router

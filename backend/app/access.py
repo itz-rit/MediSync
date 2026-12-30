@@ -1,4 +1,4 @@
-from .db import T, engine, demo, env, roles, s
+from .db import T, engine, demo, env, roles, s, portfolio
 from fastapi import Request, HTTPException
 import jwt
 import time
@@ -30,8 +30,8 @@ def auth(request: Request):
     t = T["profiles"]
     if demo:
         check(
-            request.client.host in ["127.0.0.1", "::1", "testclient"]
-            and request.url.hostname in ["localhost", "127.0.0.1", "testserver"]
+            (portfolio or (request.client.host in ["127.0.0.1", "::1", "testclient"]
+            and request.url.hostname in ["localhost", "127.0.0.1", "testserver"]))
             and token,
             "Local demo login required",
             401,

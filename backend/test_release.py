@@ -247,7 +247,7 @@ def test_acknowledged_delivery(system, monkeypatch, channel, event):
         assert kw["headers"]["Idempotency-Key"] == kw["json"]["id"]
         assert kw["json"]["event"] == event
         assert kw["headers"]["X-MediSync-Secret"] == "x" * 32
-        return httpx.Response(202, request=httpx.Request("POST", url))
+        return httpx.Response(200, json={"status": "sent"}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(automation.httpx, "post", post)
     with db.engine.begin() as conn:

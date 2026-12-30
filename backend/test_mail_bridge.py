@@ -19,6 +19,8 @@ def bridge(request, monkeypatch):
     monkeypatch.setenv("N8N_CALLBACK_SECRET", "c" * 40)
     monkeypatch.setenv("N8N_WEBHOOK_SECRET", "h" * 40)
     monkeypatch.setenv("N8N_APPROVED_EVENTS", "{}")
+    monkeypatch.setenv("N8N_TEST_RECIPIENTS", '["test@example.invalid"]')
+    monkeypatch.setenv("N8N_CLOUD_CALLBACKS", "false")
     client = TestClient(
         main.app,
         base_url="http://localhost/api/v1/automation/mail/",
@@ -217,3 +219,51 @@ def test_loopback_only_in_staging(bridge, monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
     with pytest.raises(ValueError):
         automation.send(row)
+
+
+def test_cloud_preview_requires_https_opt_in_and_secret(bridge, monkeypatch):
+    _, _, make, _ = bridge
+    event = make("appointment.confirmed")
+    for scheme, enabled, token, status in [
+        ("https", "false", "c" * 40, 403),
+        ("http", "true", "c" * 40, 403),
+        ("https", "true", "wrong", 403),
+        ("https", "true", "c" * 40, 200),
+    ]:
+        monkeypatch.setenv("N8N_CLOUD_CALLBACKS", enabled)
+        client = TestClient(
+            main.app, base_url=f"{scheme}://localhost", client=("192.0.2.1", 5000)
+        )
+        response = client.post(
+            "/api/v1/automation/mail/claim",
+            json=event,
+            headers={"X-MediSync-Callback": token},
+        )
+        assert response.status_code == status
+
+
+def test_event_approval_alone_is_insufficient(bridge, monkeypatch):
+    client, _, make, allow = bridge
+    event = make("appointment.confirmed")
+    allow(event)
+    monkeypatch.setenv("N8N_TEST_RECIPIENTS", "[]")
+    assert client.post("claim", json=event).status_code == 403
+
+
+def test_cloud_empty_success_is_retryable(bridge, monkeypatch):
+    _, _, make, _ = bridge
+    event = make("appointment.confirmed")
+    monkeypatch.setenv("N8N_ENABLED", "true")
+    monkeypatch.setenv("N8N_APPOINTMENT_WEBHOOK_URL", "https://example.invalid/hook")
+    monkeypatch.setattr(
+        automation.httpx,
+        "post",
+        lambda url, **kw: httpx.Response(202, request=httpx.Request("POST", url)),
+    )
+    with db.engine.begin() as c:
+        c.execute(
+            automation.E.update()
+            .where(automation.E.c.id == event["id"])
+            .values(due=db.now())
+        )
+    assert automation.process(event["id"]) == "Pending"

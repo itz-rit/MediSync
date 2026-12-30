@@ -7,8 +7,24 @@ import sqlalchemy as s
 load_dotenv()
 env = os.getenv
 demo = env("DEMO_MODE", "true").lower() == "true"
-url = env("DATABASE_URL", "sqlite:///./medisync_demo.db")
-if demo and (
+portfolio = env("APP_ENV") == "portfolio"
+if portfolio and not demo:
+    raise RuntimeError("Portfolio requires DEMO_MODE=true")
+if portfolio:
+    from urllib.parse import urlsplit
+
+    origin = urlsplit(env("FRONTEND_URL", ""))
+    if (not origin.hostname or origin.username is not None or origin.path
+        or origin.query or origin.fragment or "*" in origin.netloc
+        or (origin.scheme != "https" and origin.geturl() not in
+            {"http://localhost:5173", "http://127.0.0.1:5173"})):
+        raise RuntimeError("Set the portfolio frontend origin")
+    if env("DATABASE_URL") or env("SUPABASE_SERVICE_ROLE_KEY"):
+        raise RuntimeError("Use a separate portfolio environment without staging credentials")
+    for flag in ("N8N_ENABLED", "N8N_EMAIL_ENABLED", "N8N_CLOUD_CALLBACKS"):
+        os.environ[flag] = "false"
+url = "sqlite://" if portfolio else env("DATABASE_URL", "sqlite:///./medisync_demo.db")
+if demo and not portfolio and (
     env("APP_ENV", "development") != "development" or not url.startswith("sqlite")
 ):
     raise RuntimeError("Demo requires local SQLite development")

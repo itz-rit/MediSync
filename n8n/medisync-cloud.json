@@ -1,0 +1,636 @@
+{
+  "id": "90b745db061f56e7",
+  "name": "MediSync Cloud - inactive synthetic preview",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Appointments",
+      "id": "6af8d9c1-c44b-5c1c-8793-022e066687bb",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -240
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "medisync/appointments",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "cd23ee8b-550e-55d0-8a57-970e1561fb3b"
+    },
+    {
+      "name": "Appointments envelope",
+      "id": "94be0b1c-fbe6-5132-8943-26743b154f7e",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        -240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const {headers, body} = $input.first().json;\nreturn [{json:{channel:'APPOINTMENT', body:body ?? null, key:headers?.['idempotency-key'] ?? '', mime:headers?.['content-type'] ?? ''}}];"
+      }
+    },
+    {
+      "name": "Notifications",
+      "id": "64f2a306-f2b4-5338-992c-6d80587b0f05",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "medisync/notifications",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "6b2ff04e-da6c-5796-bc6f-67a786bb75c5"
+    },
+    {
+      "name": "Notifications envelope",
+      "id": "06f03ade-c8d1-530b-8ac8-9f4fe8d6057f",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const {headers, body} = $input.first().json;\nreturn [{json:{channel:'NOTIFICATION', body:body ?? null, key:headers?.['idempotency-key'] ?? '', mime:headers?.['content-type'] ?? ''}}];"
+      }
+    },
+    {
+      "name": "Daily reports",
+      "id": "c6162aa1-edc9-5bd2-875a-689b3137bff4",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "medisync/daily-reports",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "bcd9be0b-0a1a-57bf-8c31-28346a0e7f5e"
+    },
+    {
+      "name": "Daily reports envelope",
+      "id": "26a875c1-ccd6-5144-bd2a-89b8aba5d822",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const {headers, body} = $input.first().json;\nreturn [{json:{channel:'DAILY_REPORT', body:body ?? null, key:headers?.['idempotency-key'] ?? '', mime:headers?.['content-type'] ?? ''}}];"
+      }
+    },
+    {
+      "name": "Validate and set test mode",
+      "id": "62ae0e7b-0a29-5afd-b1e6-0ce17f9d3283",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Local switch only. A caller can never set this value in the webhook body.\nconst dryRun = true;\nconst {channel, body:b, key, mime} = $input.first().json;\nconst fail = (code,status) => [{json:{valid:false,code,status}}];\nconst allowed = {\n APPOINTMENT:['appointment.created','appointment.confirmed','appointment.rescheduled','appointment.cancelled','appointment.reminder','appointment.completed','appointment.no_show'],\n NOTIFICATION:['inventory.low_stock','inventory.expiring','admin.notice','patient.admitted','patient.discharged','invoice.created','connection.test'],\n DAILY_REPORT:['report.daily']\n};\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;\nif (mime.split(';')[0].trim().toLowerCase()!=='application/json') return fail(415,'json_required');\nif (!b || typeof b!=='object' || Array.isArray(b) ||\n Object.keys(b).sort().join(',')!=='created,event,id,record' ||\n Object.values(b).some(v=>typeof v!=='string'||v.length>80) ||\n !uuid.test(b.id) || !(b.event==='connection.test'?/^[a-f0-9]{16}$/.test(b.record):uuid.test(b.record)))\n return fail(400,'bad_envelope');\nif (!allowed[channel]?.includes(b.event)) return fail(422,'unsupported_route');\nif (key!==b.id) return fail(409,'idempotency_mismatch');\nconst ts = Date.parse(b.created+'Z');\nif (!/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d$/.test(b.created) ||\n !Number.isFinite(ts) || new Date(ts).toISOString().slice(0,19)!==b.created) return fail(400,'bad_time');\nreturn [{json:{valid:true, request:{...b,channel,dryRun}}}];"
+      }
+    },
+    {
+      "name": "Valid envelope?",
+      "id": "71a073cb-96c1-51e0-b8ee-9251e52d4409",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        710,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d94cff5-97d1-5b4c-8d9e-bb847d6f0ffb",
+              "leftValue": "={{ $json.valid === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Reject request",
+      "id": "4cd50f51-815a-5eb1-8ec0-694993215959",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {status:$json.status} }}",
+        "options": {
+          "responseCode": "={{ $json.code }}"
+        }
+      }
+    },
+    {
+      "name": "Check outbox and claim",
+      "id": "25e8d4db-559c-54e3-9a51-439172548dfa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        960,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://staging.example.invalid/api/v1/automation/mail/claim",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.request }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "name": "Design email",
+      "id": "83c5f302-4d1c-506e-b2c6-a46cdf61ffab",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1210,
+        -220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const {body:b,statusCode}=$input.first().json;\nconst input=$('Validate and set test mode').first().json.request;\nconst result=(code,status)=>[{json:{send:false,code,status}}];\nif (statusCode!==200) return result([400,403,409,422].includes(statusCode)?statusCode:503,'backend_refused');\nif (['ignored','duplicate','stale'].includes(b?.status)) return result(200,b.status);\nconst preview=input.dryRun===true;\nif (!b || b.event!==input.event || b.status!==(preview?'preview':'claimed') || !b.fields)\n return result(502,'invalid_decision');\nif (!preview && (input.dryRun!==false || b.id!==input.id || !/^[0-9a-f-]{36}$/.test(b.claim) ||\n typeof b.recipient!=='string' || !/^[a-zA-Z0-9_+.-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z0-9-]+$/.test(b.recipient)))\n return result(403,'delivery_blocked');\nconst f=b.fields;\nconst visit=[['Assigned doctor',f.doctor],['Appointment',f.slot],['Time zone',f.zone]];\nconst templates={\n 'appointment.confirmed':['Appointment confirmed','Scheduled care','Your appointment is confirmed. Please check the details below.',visit,'#00695c'],\n 'appointment.cancelled':['Appointment cancelled','Schedule update','This booking has been cancelled. Contact reception if you need another appointment.',visit,'#a13f34'],\n 'appointment.reminder':['Appointment reminder','Upcoming visit','Your visit is coming up. Please check in at reception when you arrive.',visit,'#3055a1'],\n 'inventory.low_stock':['Stock needs attention','Pharmacy','Review this batch before placing an order.',[['Medicine',f.item],['On hand',f.remaining],['Reorder threshold',f.threshold]],'#915613'],\n 'admin.notice':['New administrative notice','Administration','A staff notice is ready. Sign in to MediSync to read it securely.',[['Posted',f.issued]],'#55449e'],\n 'report.daily':['Daily operations','Management briefing','Current totals for the reporting date. Open Reports in MediSync for the saved report.',[['Hospital date',f.date],['Bookings',f.bookings],['Simulated receipts',f.receipts]],'#075f79']\n};\nconst spec=templates[b.event];\nif(!spec) return result(422,'unsupported_template');\nconst [title,section,copy,rows,color]=spec;\nif(rows.some(([,v])=>!['number','string'].includes(typeof v)||String(v).trim()==='')) return result(502,'missing_details');\nconst esc=v=>String(v).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst lines=rows.map(([label,value])=>`<tr><td style=\"padding:16px 12px;border-bottom:1px solid #e1e9eb;color:#516677;font-size:14px\">${label}</td><td align=\"right\" style=\"padding:16px 12px;border-bottom:1px solid #e1e9eb;font-size:15px;font-weight:600;overflow-wrap:anywhere\">${esc(value)}</td></tr>`).join('');\nconst html=`<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head>\n<body style=\"margin:0;background:#edf3f6;font-family:Arial,sans-serif;color:#112f43\">\n<div style=\"display:none;max-height:0;overflow:hidden\">MediSync AI · ${section} · Synthetic staging</div>\n<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" bgcolor=\"#edf3f6\"><tr><td align=\"center\" style=\"padding:30px 12px\">\n<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" width=\"100%\" style=\"max-width:600px;background:white;border-radius:18px;overflow:hidden;border:1px solid #dbe5e9\">\n<tr><td bgcolor=\"#0e2d41\" style=\"padding:24px 28px;color:white;font-size:22px;font-weight:bold\"><span style=\"color:#5fe2c6\">✚</span> MediSync <span style=\"color:#5fe2c6\">AI</span></td></tr>\n<tr><td style=\"padding:32px 28px 14px\"><div style=\"color:${color};font-weight:700;text-transform:uppercase;letter-spacing:1.6px;font-size:11px\">${section}</div>\n<h1 style=\"font-size:28px;line-height:1.2;margin:12px 0\">${title}</h1><p style=\"font-size:16px;line-height:1.6;color:#475e70\">${copy}</p>\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f6f9fa;border-top:3px solid ${color}\">${lines}</table></td></tr>\n<tr><td style=\"padding:14px 28px 30px;font-size:13px;color:#536778;line-height:1.6\"><b>Synthetic staging</b> · For authorized testing only.<br>Please do not reply with personal or medical information.</td></tr></table></td></tr></table></body></html>`;\nreturn [{json:{send:!preview,status:preview?'preview':'claimed',code:200,html,subject:'[MediSync test] '+title,\n ...(preview?{}:{recipient:b.recipient,id:b.id,claim:b.claim})}}];"
+      }
+    },
+    {
+      "name": "Approved live claim?",
+      "id": "cbee0f5b-c31e-50e4-84fd-03a0ebac0b01",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1450,
+        -220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1ae887ea-ed14-530e-98f1-94803906d951",
+              "leftValue": "={{ $json.send === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Preview or skip",
+      "id": "ee4f2efb-de9d-5cdd-9cfd-6db25112705b",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1690,
+        10
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {status:$json.status} }}",
+        "options": {
+          "responseCode": "={{ $json.code }}"
+        }
+      }
+    },
+    {
+      "name": "Send approved email",
+      "id": "ea627541-d180-5b45-b577-df480144cd47",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1690,
+        -350
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.recipient }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "name": "Gmail accepted?",
+      "id": "36da08f3-0e83-5029-bc23-db8c6df64602",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        -440
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "110ba9e8-f932-5225-941b-92d6b8e3055f",
+              "leftValue": "={{ typeof $json.id === 'string' && $json.id.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Record Gmail acceptance",
+      "id": "2210cf33-1ebc-5fc2-9c0f-83eb1ef5ce18",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2170,
+        -530
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://staging.example.invalid/api/v1/automation/mail/receipt",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ {id:$('Design email').first().json.id,claim:$('Design email').first().json.claim} }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "name": "Acknowledge receipt",
+      "id": "8248d7f1-362b-5df9-a5d3-71db26b13353",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2430,
+        -630
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {status:$json.body?.status === 'sent' ? 'sent' : 'reconcile'} }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode === 200 && $json.body?.status === 'sent' ? 200 : 502 }}"
+        }
+      }
+    },
+    {
+      "name": "Delivery uncertain",
+      "id": "df40bbe7-e3f2-584a-a519-53f48cfd26bd",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2180,
+        -70
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\":\"reconcile\"}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "name": "Callback unavailable",
+      "id": "4dc04e3e-1909-5fa0-b5de-4c5fcd32c3bb",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1210,
+        130
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\":\"unavailable\"}",
+        "options": {
+          "responseCode": 503
+        }
+      }
+    },
+    {
+      "name": "Setup",
+      "id": "6aefdb7e-7bc3-5681-ab7f-b58c3368011d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -590
+      ],
+      "parameters": {
+        "width": 900,
+        "height": 230,
+        "color": 5,
+        "content": "## MediSync AI  ·  Synthetic staging\n**Preview by default**  /  No delivery or activation authorized\n1. Assign inbound Header Auth on the three POST triggers.\n2. Assign separate callback Header Auth on both HTTP requests. Select Gmail OAuth inside n8n.\n3. Inspect **Design email** in an approved manual preview. No patient destinations are inferred.\nSee docs/N8N_INTEGRATION.md before changing the test switch. Never retry Gmail directly.\nCloud: replace staging.example.invalid in BOTH callback URLs. See docs/N8N_CLOUD.md."
+      }
+    }
+  ],
+  "connections": {
+    "Appointments": {
+      "main": [
+        [
+          {
+            "node": "Appointments envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Appointments envelope": {
+      "main": [
+        [
+          {
+            "node": "Validate and set test mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifications": {
+      "main": [
+        [
+          {
+            "node": "Notifications envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifications envelope": {
+      "main": [
+        [
+          {
+            "node": "Validate and set test mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily reports": {
+      "main": [
+        [
+          {
+            "node": "Daily reports envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily reports envelope": {
+      "main": [
+        [
+          {
+            "node": "Validate and set test mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and set test mode": {
+      "main": [
+        [
+          {
+            "node": "Valid envelope?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid envelope?": {
+      "main": [
+        [
+          {
+            "node": "Check outbox and claim",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check outbox and claim": {
+      "main": [
+        [
+          {
+            "node": "Design email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Callback unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Design email": {
+      "main": [
+        [
+          {
+            "node": "Approved live claim?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved live claim?": {
+      "main": [
+        [
+          {
+            "node": "Send approved email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preview or skip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send approved email": {
+      "main": [
+        [
+          {
+            "node": "Gmail accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery uncertain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail accepted?": {
+      "main": [
+        [
+          {
+            "node": "Record Gmail acceptance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery uncertain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Gmail acceptance": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery uncertain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

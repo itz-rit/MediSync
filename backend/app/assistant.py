@@ -37,6 +37,13 @@ def arrange(topic, kpis):
         or not re.fullmatch("[a-zA-Z0-9._-]+", model)
     ):
         return list(kpis), "Local"
+    if db.portfolio:
+        from fastapi import HTTPException
+        try:
+            limit("portfolio-gemini", 3)
+            limit("portfolio-gemini-day", 30, 86400)
+        except HTTPException:
+            return list(kpis), "Local fallback"
     try:
         prompt = (
             "Prioritize relevant hospital KPI keys for a "

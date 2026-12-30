@@ -1,3 +1,4 @@
+export const portfolio = import.meta.env.VITE_PORTFOLIO === "true";
 export const local = import.meta.env.VITE_DEMO_MODE !== "false";
 async function client() {
   const { createClient } = await import("@supabase/supabase-js");

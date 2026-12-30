@@ -17,6 +17,7 @@ ml/artifacts/*.joblib
 .env.*
 !.env.example
 !.env.production.example
+!.env.portfolio.example
 *.pem
 /prod-ca-2021.crt
 /n8n/Hospital Appointment.json

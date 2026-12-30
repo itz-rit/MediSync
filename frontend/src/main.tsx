@@ -1,4 +1,4 @@
-import { local, signIn, signOut } from "./cloud";
+import { local, portfolio, signIn, signOut } from "./cloud";
 import { useState, useEffect } from "react";
 import { Estimate } from "./advanced";
 import { Portal } from "./portal";
@@ -35,12 +35,18 @@ export async function api(path: string, body?: object, binary = false) {
   const base =
     import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
   if (
-    local
+    local && !portfolio
       ? !["localhost", "127.0.0.1"].includes(new URL(base).hostname)
       : new URL(base).protocol !== "https:" &&
-        !(import.meta.env.DEV &&
+        !(
+          import.meta.env.DEV &&
           ["localhost", "127.0.0.1"].includes(location.hostname) &&
-          ["http://localhost:8000/api/v1", "http://127.0.0.1:8000/api/v1"].includes(base))
+          [
+            "http://127.0.0.1:8027/api/v1",
+            "http://localhost:8000/api/v1",
+            "http://127.0.0.1:8000/api/v1",
+          ].includes(base)
+        )
   )
     throw Error("Invalid API origin for the selected environment.");
   if (!local && path === "/login") return signIn(body || {});
@@ -58,8 +64,9 @@ export async function api(path: string, body?: object, binary = false) {
       "The hospital API is unavailable. Check your connection and refresh before repeating a change.",
     );
   });
-  if (res.status === 401 && path !== "/login") {
+  if (res.status === 401 && path !== "/login" && path !== "/demo") {
     sessionStorage.clear();
+    history.replaceState(null, "", location.pathname);
     location.reload();
   }
   if (binary && res.ok) return res.blob();

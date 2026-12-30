@@ -27,7 +27,7 @@ def system(u=Depends(superuser)):
         return dict(
             kpis=dict(
                 database=c.dialect.name,
-                mode="Local demo" if db.demo else "Supabase",
+                mode="Private demo" if db.portfolio else "Local demo" if db.demo else "Supabase",
                 health="Connected",
             ),
             users=c.execute(
